@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 24" font-family="Arial, Roboto, sans-serif" font-weight="700" font-size="13.5">
+  <linearGradient id="g" x1="0" x2="52" y1="0" y2="0" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#90cea1"/>
+    <stop offset=".55" stop-color="#3cbec9"/>
+    <stop offset="1" stop-color="#01b4e4"/>
+  </linearGradient>
+  <g fill="url(#g)">
+    <text x="0" y="10" textLength="21" lengthAdjust="spacingAndGlyphs">TM</text>
+    <rect x="24" width="28" height="10" rx="5"/>
+    <rect y="14" width="28" height="10" rx="5"/>
+    <text x="32" y="24" textLength="20" lengthAdjust="spacingAndGlyphs">DB</text>
+  </g>
+</svg>

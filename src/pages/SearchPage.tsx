@@ -1,0 +1,232 @@
+import { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useSeoMeta } from "@/shared/seo/useSeoMeta";
+import { Filter, Search, X, Tv, Film } from "lucide-react";
+import { Header } from "@/ui/components/Header";
+import { useSearchAll, type TMDBItem } from "@/features/catalog/queries/useContent";
+import { SearchCard } from "@/ui/components/SearchCard";
+import { EmptyState, GridSkeleton, PageHeader, SectionHeading, SegmentedControl } from "@/ui/components/UXPrimitives";
+import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger } from "@fishy/ui";
+
+type SearchTypeFilter = "all" | "movie" | "tv";
+type SearchSort = "relevance" | "title" | "newest" | "rating";
+
+const TYPE_FILTERS: Array<{ value: SearchTypeFilter; label: string }> = [
+  { value: "all", label: "All" },
+  { value: "movie", label: "Films" },
+  { value: "tv", label: "Series" }
+];
+
+const SORT_OPTIONS: Array<{ value: SearchSort; label: string }> = [
+  { value: "relevance", label: "Relevance" },
+  { value: "newest", label: "Newest" },
+  { value: "rating", label: "Highest rated" },
+  { value: "title", label: "Title A-Z" }
+];
+
+const VALID_TYPE_FILTERS = new Set<SearchTypeFilter>(TYPE_FILTERS.map((filter) => filter.value));
+const VALID_SORTS = new Set<SearchSort>(SORT_OPTIONS.map((sort) => sort.value));
+
+function sortSearchResults(items: TMDBItem[], sort: SearchSort) {
+  const sorted = [...items];
+
+  if (sort === "title") {
+    sorted.sort((a, b) => a.title.localeCompare(b.title));
+  } else if (sort === "newest") {
+    sorted.sort((a, b) => (b.year || 0) - (a.year || 0));
+  } else if (sort === "rating") {
+    sorted.sort((a, b) => (b.voteAverage || 0) - (a.voteAverage || 0));
+  }
+
+  return sorted;
+}
+
+export function SearchPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  useSeoMeta({
+    title: "Search",
+    description:
+      "Search for movies and TV shows on PeakStream. Find your next favourite thing to watch.",
+    path: "/search"
+  });
+  const query = searchParams.get("q") ?? "";
+  const typeParam = searchParams.get("type");
+  const sortParam = searchParams.get("sort");
+  const typeFilter: SearchTypeFilter =
+    typeParam && VALID_TYPE_FILTERS.has(typeParam as SearchTypeFilter)
+      ? (typeParam as SearchTypeFilter)
+      : "all";
+  const sort: SearchSort =
+    sortParam && VALID_SORTS.has(sortParam as SearchSort) ? (sortParam as SearchSort) : "relevance";
+  const sortLabel = SORT_OPTIONS.find((option) => option.value === sort)?.label ?? "Sort";
+  const [input, setInput] = useState(query);
+  const { results, loading, loadingMore, canLoadMore, loadMore, error } = useSearchAll(query);
+
+  const movieCount = results.filter((r) => r.type === "movie").length;
+  const showCount = results.filter((r) => r.type === "tv").length;
+  const filteredResults = useMemo(() => {
+    const byType =
+      typeFilter === "all" ? results : results.filter((item) => item.type === typeFilter);
+    return sortSearchResults(byType, sort);
+  }, [results, sort, typeFilter]);
+
+  useEffect(() => {
+    setInput(query);
+  }, [query]);
+
+  const handleInput = (val: string) => {
+    setInput(val);
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params);
+      if (val.trim()) {
+        next.set("q", val.trim());
+      } else {
+        next.delete("q");
+        next.delete("type");
+        next.delete("sort");
+      }
+      return next;
+    });
+  };
+
+  const updateSearchParams = (updates: { type?: SearchTypeFilter; sort?: SearchSort }) => {
+    setSearchParams((params) => {
+      const next = new URLSearchParams(params);
+      if (updates.type !== undefined) {
+        if (updates.type === "all") {
+          next.delete("type");
+        } else {
+          next.set("type", updates.type);
+        }
+      }
+      if (updates.sort !== undefined) {
+        if (updates.sort === "relevance") {
+          next.delete("sort");
+        } else {
+          next.set("sort", updates.sort);
+        }
+      }
+      return next;
+    });
+  };
+
+  return (
+    <div data-fishy-page="search" className="app-canvas min-h-screen">
+      <Header />
+
+      <main id="main-content" className="page-shell-wide page-stack">
+        <div className="mb-8 max-w-3xl">
+          <PageHeader title="Search" />
+          <div className="media-surface flex items-center rounded-(--radius-control) px-1.5">
+            <Search className="pointer-events-none ml-3.5 h-4.5 w-4.5 shrink-0 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="Search titles"
+              value={input}
+              autoFocus
+              onChange={(e) => handleInput(e.target.value)}
+              className="h-12 min-w-0 flex-1 rounded-lg border-0 !bg-transparent px-3 py-3.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:ring-0 dark:!bg-transparent"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => handleInput("")}
+              disabled={!input}
+              tabIndex={input ? 0 : -1}
+              className="h-8 w-8 shrink-0 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-0"
+              aria-label="Clear search"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+
+        {!query && (
+          <EmptyState icon={<Search className="h-12 w-12" />} title="Search films and series" />
+        )}
+
+        {loading && <GridSkeleton />}
+
+        {error && <EmptyState title={error} />}
+
+        {!loading && query && results.length === 0 && !error && (
+          <EmptyState title={`No matches for "${query}"`} />
+        )}
+
+        {!loading && results.length > 0 && (
+          <>
+            <SectionHeading
+              title={`${filteredResults.length} results`}
+              actions={
+                <>
+                  <p className="hidden items-center gap-3 text-[0.8125rem] font-semibold text-muted-foreground md:flex">
+                    <span>{movieCount} films</span>
+                    <span>{showCount} series</span>
+                  </p>
+                  <SegmentedControl
+                    label="Filter results"
+                    value={typeFilter}
+                    options={TYPE_FILTERS}
+                    onChange={(value) => updateSearchParams({ type: value })}
+                  />
+                  <Select
+                    value={sort}
+                    onValueChange={(value) => {
+                      if (VALID_SORTS.has(value as SearchSort)) {
+                        updateSearchParams({ sort: value as SearchSort });
+                      }
+                    }}
+                  >
+                    <SelectTrigger className="min-w-0 flex-1 rounded-lg border-border/70 bg-background/65 text-sm text-foreground sm:w-36 sm:flex-none">
+                      <Filter className="h-3.5 w-3.5 shrink-0" />
+                      <span>{sortLabel}</span>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SORT_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </>
+              }
+            />
+
+            {filteredResults.length === 0 ? (
+              <EmptyState
+                title={`No ${typeFilter === "movie" ? "films" : "series"} match this filter`}
+              />
+            ) : (
+              <>
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 stagger-children">
+                    {filteredResults.map((item) => (
+                      <div key={`${item.type}-${item.tmdbId}`} className="animate-fade-in-up">
+                        <SearchCard item={item} />
+                      </div>
+                    ))}
+                  </div>
+
+                {canLoadMore && (
+                  <div className="flex justify-center pt-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      className="rounded-xl"
+                      onClick={loadMore}
+                      disabled={loadingMore}
+                    >
+                      {loadingMore ? "Loading…" : "Load more items"}
+                    </Button>
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Google Search Console Verification -->
+    <meta name="google-site-verification" content="jKglyA30QnuhF8JZNHzHBRf4KxhBgBLG49U39BY5px8" />
+
+    <!-- Primary SEO -->
+    <title>PeakStream</title>
+    <meta
+      name="description"
+      content="Watch movies and TV shows online with PeakStream. Your personal streaming hub — stream what you love, everywhere, on any device."
+    />
+    <meta
+      name="keywords"
+      content="streaming, watch movies online, watch TV shows, stream free, PeakStream, online video"
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://fishystream-app.pages.dev/home" />
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://fishystream-app.pages.dev/home" />
+    <meta property="og:site_name" content="PeakStream" />
+    <meta property="og:title" content="PeakStream — Your Personal Streaming Hub" />
+    <meta
+      property="og:description"
+      content="Watch movies and TV shows online with PeakStream. Stream what you love, everywhere, on any device."
+    />
+    <meta property="og:image" content="https://fishystream-app.pages.dev/icons/pwa-512x512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:alt" content="PeakStream — Your Personal Streaming Hub" />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="PeakStream — Your Personal Streaming Hub" />
+    <meta
+      name="twitter:description"
+      content="Watch movies and TV shows online with PeakStream. Stream what you love, everywhere, on any device."
+    />
+    <meta name="twitter:image" content="https://fishystream-app.pages.dev/icons/pwa-512x512.png" />
+
+    <!-- PWA / Mobile -->
+    <meta name="theme-color" content="#030303" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="PeakStream" />
+
+    <!-- Icons -->
+    <link rel="icon" sizes="32x32" href="/favicon.ico?v=4" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/logo.svg?v=4" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=4" />
+    <link rel="preconnect" href="https://www.youtube.com" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- JSON-LD Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "PeakStream",
+        "alternateName": ["Peak Stream", "PeakStream App"],
+        "url": "https://fishystream-app.pages.dev/home",
+        "description": "Your personal streaming hub. Watch movies and TV shows online, everywhere.",
+        "inLanguage": "en-US",
+        "publisher": {
+          "@type": "Organization",
+          "name": "PeakStream",
+          "url": "https://fishystream-app.pages.dev/home",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://fishystream-app.pages.dev/icons/pwa-512x512.png",
+            "width": 512,
+            "height": 512
+          }
+        },
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": {
+            "@type": "EntryPoint",
+            "urlTemplate": "https://fishystream-app.pages.dev/search?q={search_term_string}"
+          },
+          "query-input": "required name=search_term_string"
+        }
+      }
+    </script>
+  </head>
+  <body style="background-color: #030303; color: #ffffff; margin: 0">
+    <noscript>
+      <div
+        style="
+          padding: 2rem;
+          text-align: center;
+          font-family: system-ui;
+          color: #ccc;
+          background: #030303;
+          min-height: 100vh;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 1rem;
+        "
+      >
+        <img src="/icons/pwa-192x192.png" alt="PeakStream logo" width="96" height="96" />
+        <h1 style="color: #ffffff; font-size: 2rem; margin: 0">PeakStream</h1>
+        <p style="max-width: 480px; margin: 0">
+          PeakStream requires JavaScript to run. Please enable it in your browser settings.
+        </p>
+      </div>
+    </noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/app/main.tsx"></script>
+  </body>
+</html>
