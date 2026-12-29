@@ -33,6 +33,7 @@
     "@clerk/react": "6.17.8",
     "@clerk/themes": "2.4.57",
     "@fishy/ui": "git+https://github.com/official-notfishvr/fishy-ui.git",
+    "@vercel/analytics": "^2.0.1",
     "artplayer": "^5.4.0",
     "artplayer-plugin-anime4k": "0.1.3",
     "class-variance-authority": "0.7.1",
