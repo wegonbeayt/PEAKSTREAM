@@ -338,21 +338,52 @@
   }
 
   .nav-pill {
-    @apply flex items-center gap-0.5 border p-1;
+    @apply relative flex items-center gap-0.5 border p-1;
     border-color: color-mix(in oklab, var(--color-foreground) 13%, transparent);
     border-radius: var(--radius-control);
     background: color-mix(in oklab, var(--color-foreground) 4%, transparent);
   }
 
+  .nav-pill::before {
+    position: absolute;
+    z-index: 0;
+    top: 0.25rem;
+    bottom: 0.25rem;
+    left: var(--nav-pill-x, 0.25rem);
+    width: var(--nav-pill-width, 0);
+    border: 1px solid color-mix(in oklab, var(--color-foreground) 28%, transparent);
+    border-radius: var(--radius-control);
+    background: color-mix(in oklab, var(--color-foreground) 15%, transparent);
+    content: "";
+    pointer-events: none;
+    transition:
+      left 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
   .nav-pill-item {
-    @apply inline-flex h-8.5 items-center gap-1.5 border border-transparent px-4 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground;
+    @apply relative z-10 inline-flex h-8.5 items-center gap-1.5 border border-transparent px-4 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground;
     border-radius: var(--radius-control);
   }
 
   .nav-pill-item[data-current="true"] {
     @apply text-foreground;
-    border-color: color-mix(in oklab, var(--color-foreground) 28%, transparent);
-    background: color-mix(in oklab, var(--color-foreground) 15%, transparent);
+    background: transparent;
+  }
+
+  .route-transition {
+    animation: route-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes route-enter {
+    from {
+      opacity: 0.82;
+      transform: translateY(5px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .app-topbar {
@@ -364,6 +395,19 @@
     @apply fixed inset-x-0 bottom-0 z-header border-t bg-background px-2 pt-2 md:hidden;
     border-color: color-mix(in oklab, var(--color-foreground) 12%, transparent);
     padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  .app-bottom-nav a,
+  .app-bottom-nav button {
+    transition:
+      color 150ms ease,
+      background-color 150ms ease,
+      transform 150ms ease;
+  }
+
+  .app-bottom-nav a:active,
+  .app-bottom-nav button:active {
+    transform: scale(0.96);
   }
 
   .app-header ~ main {
