@@ -32,6 +32,19 @@ describe("metadata clients", () => {
     await expect(tmdb.getTitle({ id: "1" })).rejects.toThrow("require type");
   });
 
+  it("uses the global weekly trending and upcoming movie feeds", async () => {
+    const paths: string[] = [];
+    const tmdb = createTMDBClient(async (path) => {
+      paths.push(path);
+      return { results: [] };
+    });
+
+    await tmdb.discover("movie", { sortBy: "trending" });
+    await tmdb.list("/movie/upcoming");
+
+    expect(paths).toEqual(["/trending/movie/week", "/movie/upcoming"]);
+  });
+
   it("exposes title, rating, and episode APIs for IMDb", async () => {
     const imdb = createIMDbClient(async (query) => {
       if (query.includes("episodes(first")) {

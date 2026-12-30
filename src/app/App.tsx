@@ -12,7 +12,7 @@ import {
   useRecommendations
 } from "@/features/catalog/queries/useContent";
 import { ServiceRail } from "@/ui/components/ServiceRail";
-import { popularTitles } from "@/features/catalog/popularTitles";
+import { MoviePopularityRow } from "@/ui/components/MoviePopularityRow";
 import type { ContentType } from "@content/contentMetadata";
 import { useContinueWatching } from "@/features/library/useWatchHistory";
 import { useAppSettings } from "@/features/settings/useAppSettings";
@@ -186,12 +186,22 @@ function HomepageContent({
               viewAllHref={isSignedIn ? "/history" : undefined}
             />
 
-            <ContentRow
-              title="The Peak 10"
-              content={popularTitles(categories)}
-              onPlay={handlePlay}
-              ranked
-            />
+            <MoviePopularityRow feeds={homepage.movieRankings} onPlay={handlePlay} />
+
+            {categories.map((category) => (
+              <ContentRow
+                key={category.id}
+                title={CATEGORY_TITLES[category.id] ?? category.title}
+                content={category.content}
+                onPlay={handlePlay}
+                viewAllHref={category.id === "tvshows" ? "/tv-shows" : undefined}
+                description={
+                  category.id === "tvshows"
+                    ? "Source: TMDB popular TV series. Refreshed when the home page loads; not verified streaming viewership. PeakStream watch history is not used."
+                    : "Source: TMDB now-playing movies. Refreshed when the home page loads."
+                }
+              />
+            ))}
 
             <section className="page-shell-wide py-6 sm:py-9">
               <ServiceRail
@@ -210,18 +220,6 @@ function HomepageContent({
             )}
 
             <AnimeRow onPlay={handlePlay} />
-
-            {categories.map((cat) => (
-              <ContentRow
-                key={cat.id}
-                title={CATEGORY_TITLES[cat.id] ?? cat.title}
-                content={cat.content}
-                onPlay={handlePlay}
-                viewAllHref={
-                  cat.id === "movies" ? "/movies" : cat.id === "tvshows" ? "/tv-shows" : undefined
-                }
-              />
-            ))}
           </div>
         )}
       </main>

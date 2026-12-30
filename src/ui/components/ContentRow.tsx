@@ -26,6 +26,8 @@ interface ContentRowProps {
   ranked?: boolean;
   /** Replaces the built-in film/series filter for rows that filter at the source. */
   filter?: ReactNode;
+  description?: string;
+  emptyMessage?: string;
 }
 
 const TYPE_FILTERS = [
@@ -40,7 +42,9 @@ export function ContentRow({
   onPlay,
   viewAllHref,
   ranked = false,
-  filter
+  filter,
+  description,
+  emptyMessage
 }: ContentRowProps) {
   const navigate = useNavigate();
   const [type, setType] = useState<"all" | ContentType>("all");
@@ -54,7 +58,7 @@ export function ContentRow({
   const { scrollRef, updateEdges, arrows } = useRailScroll(title, items.length);
   const dragHandlers = useDragScroll({ glide: true });
 
-  if (content.length === 0 && !filter) return null;
+  if (content.length === 0 && !filter && !emptyMessage) return null;
 
   return (
     <section data-fishy-content-row className="py-6 sm:py-9">
@@ -104,13 +108,22 @@ export function ContentRow({
           }
         />
 
+        {description ? (
+          <p className="mb-4 max-w-4xl text-xs leading-5 text-muted-foreground">{description}</p>
+        ) : null}
+
         <div
           ref={scrollRef}
           onScroll={updateEdges}
           {...(ranked ? dragHandlers : undefined)}
           className={`no-scrollbar -mx-2 flex gap-4 overflow-x-auto px-2 pb-1 sm:gap-5 ${ranked ? "cursor-grab active:cursor-grabbing" : "snap-x scroll-px-2"}`}
         >
-          {items.length === 0
+          {items.length === 0 && emptyMessage ? (
+            <p className="py-4 text-sm text-muted-foreground" role="status">
+              {emptyMessage}
+            </p>
+          ) : null}
+          {items.length === 0 && !emptyMessage
             ? Array.from({ length: 5 }, (_, index) => (
                 <div
                   key={index}

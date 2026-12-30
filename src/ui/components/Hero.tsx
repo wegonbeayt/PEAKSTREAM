@@ -14,6 +14,7 @@ import { Button } from "@fishy/ui";
 import { BackdropMedia } from "./BackdropMedia";
 import { CONTENT_OPEN_EVENT, ContentModal } from "./ContentModal";
 import { TitleChips } from "./UXPrimitives";
+import { MoviePopularityDashboard } from "./MoviePopularityDashboard";
 import {
   useIsInBookmark,
   useToggleBookmark,
@@ -161,120 +162,123 @@ export function Hero({ contents, onPlay, autoPlayTrailer = false }: HeroProps) {
           loaded ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
         }`}
       >
-        <div className="max-w-145">
-          <p className="eyebrow mb-4 flex items-center gap-2.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-foreground" aria-hidden="true" />
-            Tonight’s feature
-          </p>
-          {activeContent.logoUrl ? (
-            <h1>
-              <img
-                key={activeContent.logoUrl}
-                src={activeContent.logoUrl}
-                alt={activeContent.title}
-                className="max-h-24 max-w-[min(26.5rem,75vw)] object-contain object-left sm:max-h-40"
+        <div className="grid items-end gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(25rem,0.8fr)] xl:gap-10">
+          <div className="max-w-145">
+            <p className="eyebrow mb-4 flex items-center gap-2.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-foreground" aria-hidden="true" />
+              Tonight’s feature
+            </p>
+            {activeContent.logoUrl ? (
+              <h1>
+                <img
+                  key={activeContent.logoUrl}
+                  src={activeContent.logoUrl}
+                  alt={activeContent.title}
+                  className="max-h-24 max-w-[min(26.5rem,75vw)] object-contain object-left sm:max-h-40"
+                />
+              </h1>
+            ) : (
+              <h1 className="title-display">{activeContent.title}</h1>
+            )}
+
+            <div className="mt-5">
+              <TitleChips
+                score={activeContent.voteAverage}
+                year={activeContent.year}
+                items={[
+                  activeContent.rating,
+                  activeContent.duration,
+                  activeContent.seasons
+                    ? `${activeContent.seasons} Season${activeContent.seasons > 1 ? "s" : ""}`
+                    : undefined,
+                  ...(activeContent.genre ?? []).slice(0, 2)
+                ].filter((item): item is string => !!item)}
               />
-            </h1>
-          ) : (
-            <h1 className="title-display">{activeContent.title}</h1>
-          )}
+            </div>
 
-          <div className="mt-5">
-            <TitleChips
-              score={activeContent.voteAverage}
-              year={activeContent.year}
-              items={[
-                activeContent.rating,
-                activeContent.duration,
-                activeContent.seasons
-                  ? `${activeContent.seasons} Season${activeContent.seasons > 1 ? "s" : ""}`
-                  : undefined,
-                ...(activeContent.genre ?? []).slice(0, 2)
-              ].filter((item): item is string => !!item)}
-            />
-          </div>
+            <p className="mt-5 line-clamp-2 text-[0.9375rem] leading-6 text-foreground/80">
+              {activeContent.description}
+            </p>
 
-          <p className="mt-5 line-clamp-2 text-[0.9375rem] leading-6 text-foreground/80">
-            {activeContent.description}
-          </p>
-
-          <div className="mt-7 flex flex-wrap items-center gap-3">
-            <Button
-              className="play-control h-12.5 gap-2.5 px-6 sm:px-8 text-base font-semibold hover:bg-primary/90"
-              onClick={handlePlay}
-            >
-              <Play className="size-4.5 fill-current" />
-              Play now
-            </Button>
-            <Button
-              variant="ghost"
-              className="round-control h-12.5 gap-2.5 px-5 sm:px-7 text-base font-semibold"
-              onClick={() => setShowModal(true)}
-            >
-              <Info className="size-4.5" />
-              Details
-            </Button>
-            {bookmarkContentId && (
+            <div className="mt-7 flex flex-wrap items-center gap-3">
               <Button
-                size="icon"
-                variant="ghost"
-                className="round-control size-12.5"
-                onClick={handleBookmark}
-                aria-label={isInBookmark ? "Remove from Watchlist" : "Add to Watchlist"}
+                className="play-control h-12.5 gap-2.5 px-6 sm:px-8 text-base font-semibold hover:bg-primary/90"
+                onClick={handlePlay}
               >
-                {isInBookmark ? <Check className="size-5" /> : <Plus className="size-5" />}
+                <Play className="size-4.5 fill-current" />
+                Play now
               </Button>
+              <Button
+                variant="ghost"
+                className="round-control h-12.5 gap-2.5 px-5 sm:px-7 text-base font-semibold"
+                onClick={() => setShowModal(true)}
+              >
+                <Info className="size-4.5" />
+                Details
+              </Button>
+              {bookmarkContentId && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="round-control size-12.5"
+                  onClick={handleBookmark}
+                  aria-label={isInBookmark ? "Remove from Watchlist" : "Add to Watchlist"}
+                >
+                  {isInBookmark ? <Check className="size-5" /> : <Plus className="size-5" />}
+                </Button>
+              )}
+            </div>
+
+            {contents.length > 1 && (
+              <div className="mt-6 flex items-center gap-1.5">
+                {contents.map((item, index) => (
+                  <Button
+                    key={item._id}
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setCurrentIndex(index)}
+                    className={`h-8 min-w-0 p-0 transition-all duration-300 hover:bg-transparent dark:hover:bg-transparent ${currentIndex === index ? "w-9" : "w-4"}`}
+                    aria-label={`Go to slide ${index + 1}`}
+                    aria-current={currentIndex === index}
+                  >
+                    <span
+                      className={`h-[3px] w-full rounded-full ${currentIndex === index ? "bg-primary" : "bg-foreground/25"}`}
+                    />
+                  </Button>
+                ))}
+                <p className="ml-2.5 text-[0.8125rem] font-semibold tabular-nums">
+                  {String(currentIndex + 1).padStart(2, "0")}
+                  <span className="text-muted-foreground">
+                    {" "}
+                    / {String(contents.length).padStart(2, "0")}
+                  </span>
+                </p>
+                <div className="-my-1 ml-4 hidden gap-2 opacity-0 transition-opacity group-focus-within/hero:opacity-100 group-hover/hero:opacity-100 md:flex">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={handlePrev}
+                    className="round-control"
+                    aria-label="Previous slide"
+                  >
+                    <ChevronLeft />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleNext}
+                    className="round-control"
+                    aria-label="Next slide"
+                  >
+                    <ChevronRight />
+                  </Button>
+                </div>
+              </div>
             )}
           </div>
-
-          {contents.length > 1 && (
-            <div className="mt-6 flex items-center gap-1.5">
-              {contents.map((item, index) => (
-                <Button
-                  key={item._id}
-                  type="button"
-                  variant="ghost"
-                  onClick={() => setCurrentIndex(index)}
-                  className={`h-8 min-w-0 p-0 transition-all duration-300 hover:bg-transparent dark:hover:bg-transparent ${currentIndex === index ? "w-9" : "w-4"}`}
-                  aria-label={`Go to slide ${index + 1}`}
-                  aria-current={currentIndex === index}
-                >
-                  <span
-                    className={`h-[3px] w-full rounded-full ${currentIndex === index ? "bg-primary" : "bg-foreground/25"}`}
-                  />
-                </Button>
-              ))}
-              <p className="ml-2.5 text-[0.8125rem] font-semibold tabular-nums">
-                {String(currentIndex + 1).padStart(2, "0")}
-                <span className="text-muted-foreground">
-                  {" "}
-                  / {String(contents.length).padStart(2, "0")}
-                </span>
-              </p>
-              <div className="-my-1 ml-4 hidden gap-2 opacity-0 transition-opacity group-focus-within/hero:opacity-100 group-hover/hero:opacity-100 md:flex">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={handlePrev}
-                  className="round-control"
-                  aria-label="Previous slide"
-                >
-                  <ChevronLeft />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={handleNext}
-                  className="round-control"
-                  aria-label="Next slide"
-                >
-                  <ChevronRight />
-                </Button>
-              </div>
-            </div>
-          )}
+          <MoviePopularityDashboard />
         </div>
       </div>
 

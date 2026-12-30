@@ -11,6 +11,7 @@
 import type * as domains_accounts_animeAccounts from "../domains/accounts/animeAccounts.js";
 import type * as domains_accounts_credentialCrypto from "../domains/accounts/credentialCrypto.js";
 import type * as domains_bookmark_bookmark from "../domains/bookmark/bookmark.js";
+import type * as domains_catalog_moviePopularity from "../domains/catalog/moviePopularity.js";
 import type * as domains_history_mediaStateModel from "../domains/history/mediaStateModel.js";
 import type * as domains_history_watchHistory from "../domains/history/watchHistory.js";
 import type * as domains_progress_watchProgress from "../domains/progress/watchProgress.js";
@@ -28,6 +29,7 @@ declare const fullApi: ApiFromModules<{
   "domains/accounts/animeAccounts": typeof domains_accounts_animeAccounts;
   "domains/accounts/credentialCrypto": typeof domains_accounts_credentialCrypto;
   "domains/bookmark/bookmark": typeof domains_bookmark_bookmark;
+  "domains/catalog/moviePopularity": typeof domains_catalog_moviePopularity;
   "domains/history/mediaStateModel": typeof domains_history_mediaStateModel;
   "domains/history/watchHistory": typeof domains_history_watchHistory;
   "domains/progress/watchProgress": typeof domains_progress_watchProgress;
