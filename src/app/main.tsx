@@ -5,6 +5,7 @@ import { ClerkFailed, ClerkLoading, ClerkProvider, useAuth } from "@clerk/react"
 import { applyFishyTheme } from "@fishy/ui";
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Analytics } from "@vercel/analytics/react";
 import { App } from "./App";
 import { SignInPage } from "../pages/SignInPage";
 import { SignUpPage } from "../pages/SignUpPage";
@@ -218,5 +219,6 @@ createRoot(document.getElementById("root")!).render(
     }}
   >
     <AppShell />
+    <Analytics />
   </ClerkProvider>
 );
