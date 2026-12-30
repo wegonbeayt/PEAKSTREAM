@@ -676,37 +676,30 @@ export function usePaginatedContent(
         watchProviderId,
         minVoteCount: sortBy === "rating" ? 100 : 25
       };
-      // TMDB returns at most 20 results per source page, and some entries
-      // cannot become cards (for example, titles without poster artwork).
-      // Fetch four source pages per catalog page to reliably fill the 24-card grid.
-      const SOURCE_PAGES_PER_CATALOG_PAGE = 4;
-      const sourcePage = (page - 1) * SOURCE_PAGES_PER_CATALOG_PAGE + 1;
-      const fetchPage = (requestedPage: number) => {
-        const pageOptions = { ...options, page: requestedPage };
-        return type === "tv"
-          ? tmdbTvShows.discover(controller.signal, apiKey(), pageOptions)
-          : tmdbMovies.discover(controller.signal, apiKey(), pageOptions);
-      };
+      // TMDB returns 20 results per source page while the UI shows 24 cards.
+      // Read enough consecutive source pages from the beginning, then slice the
+      // requested 24-card window so pagination never skips titles between pages.
+      const sourcePagesNeeded = Math.ceil((page * limit) / 20);
       const sourcePages = await Promise.all(
-        Array.from({ length: SOURCE_PAGES_PER_CATALOG_PAGE }, (_, index) =>
-          fetchPage(sourcePage + index)
-        )
+        Array.from({ length: sourcePagesNeeded }, (_, index) => {
+          const pageOptions = { ...options, page: index + 1 };
+          return type === "tv"
+            ? tmdbTvShows.discover(controller.signal, apiKey(), pageOptions)
+            : tmdbMovies.discover(controller.signal, apiKey(), pageOptions);
+        })
       );
       const unique = new Map<string, ContentCard>();
       for (const source of sourcePages) {
         for (const item of source.items) {
           const card = cardFromTmdb(item);
-          if (card && !isBlockedContent({ tmdbId: card.tmdbId, type: card.type })) {
-            unique.set(card._id, card);
-          }
+          if (card) unique.set(card._id, card);
         }
       }
+      const allItems = [...unique.values()];
+      const startIndex = (page - 1) * limit;
       return {
-        items: [...unique.values()],
-        totalPages: Math.ceil(
-          Math.max(...sourcePages.map((source) => source.totalPages)) /
-            SOURCE_PAGES_PER_CATALOG_PAGE
-        ),
+        items: allItems.slice(startIndex, startIndex + limit),
+        totalPages: Math.ceil((sourcePages[0]?.totalResults ?? 0) / limit),
         totalResults: sourcePages[0]?.totalResults ?? 0
       };
     };
