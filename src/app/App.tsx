@@ -13,6 +13,7 @@ import {
 } from "@/features/catalog/queries/useContent";
 import { ServiceRail } from "@/ui/components/ServiceRail";
 import { popularTitles } from "@/features/catalog/popularTitles";
+import { useTrendingTopTen } from "@/features/catalog/queries/useTrendingTopTen";
 import type { ContentType } from "@content/contentMetadata";
 import { useContinueWatching } from "@/features/library/useWatchHistory";
 import { useAppSettings } from "@/features/settings/useAppSettings";
@@ -117,6 +118,7 @@ function HomepageContent({
   const featuredContent = homepage?.featured;
   const continueWatching = useContinueWatching(settings.showContinueWatchingRow, 20) ?? [];
   const { recommendations } = useRecommendations(20, "all", 0, !!isSignedIn);
+  const trendingTopTen = useTrendingTopTen();
   const isDiscoverMode = location.pathname === "/discover";
 
   if (homepage === undefined) {
@@ -187,8 +189,8 @@ function HomepageContent({
             />
 
             <ContentRow
-              title="The Peak 10"
-              content={popularTitles(categories)}
+              title="The Peak 10 · Trending this week"
+              content={trendingTopTen.items.length > 0 ? trendingTopTen.items : popularTitles(categories)}
               onPlay={handlePlay}
               ranked
             />
