@@ -114,7 +114,6 @@ function HomepageContent({
   const location = useLocation();
   const homepage = useHomepageContent();
   const categories = homepage?.categories ?? [];
-  const newReleases = categories.find((category) => category.id === "new");
   const featuredContent = homepage?.featured;
   const continueWatching = useContinueWatching(settings.showContinueWatchingRow, 20) ?? [];
   const { recommendations } = useRecommendations(20, "all", 0, !!isSignedIn);
@@ -189,6 +188,21 @@ function HomepageContent({
 
             <MoviePopularityRow feeds={homepage.movieRankings} onPlay={handlePlay} />
 
+            {categories.map((category) => (
+              <ContentRow
+                key={category.id}
+                title={CATEGORY_TITLES[category.id] ?? category.title}
+                content={category.content}
+                onPlay={handlePlay}
+                viewAllHref={category.id === "tvshows" ? "/tv-shows" : undefined}
+                description={
+                  category.id === "tvshows"
+                    ? "Source: TMDB popular TV series. Refreshed when the home page loads; not verified streaming viewership. PeakStream watch history is not used."
+                    : "Source: TMDB now-playing movies. Refreshed when the home page loads."
+                }
+              />
+            ))}
+
             <section className="page-shell-wide py-6 sm:py-9">
               <ServiceRail
                 hrefFor={(service) => `/movies?service=${service.slug}`}
@@ -206,14 +220,6 @@ function HomepageContent({
             )}
 
             <AnimeRow onPlay={handlePlay} />
-
-            {newReleases ? (
-              <ContentRow
-                title={CATEGORY_TITLES[newReleases.id] ?? newReleases.title}
-                content={newReleases.content}
-                onPlay={handlePlay}
-              />
-            ) : null}
           </div>
         )}
       </main>
