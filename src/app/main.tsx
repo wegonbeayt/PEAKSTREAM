@@ -107,18 +107,19 @@ function RoutedApp() {
       <AnalyticsRouteTracker />
       <GlobalBookmarkProvider>
         <WatchProgressProvider>
-          <Routes
-            location={
-              location.pathname === "/settings"
-                ? (location.state?.backgroundLocation ?? {
-                    ...location,
-                    pathname: "/home",
-                    search: "",
-                    hash: ""
-                  })
-                : location
-            }
-          >
+          <div key={location.pathname} className="route-transition">
+            <Routes
+              location={
+                location.pathname === "/settings"
+                  ? (location.state?.backgroundLocation ?? {
+                      ...location,
+                      pathname: "/home",
+                      search: "",
+                      hash: ""
+                    })
+                  : location
+              }
+            >
             <Route path="/sign-in/*" element={<SignInPage />} />
             <Route path="/sign-up/*" element={<SignUpPage />} />
             <Route
@@ -143,7 +144,8 @@ function RoutedApp() {
             <Route path="/home" element={<App />} />
             <Route path="/" element={<Navigate to="/home" replace />} />
             <Route path="*" element={<Navigate to="/home" replace />} />
-          </Routes>
+            </Routes>
+          </div>
           <Footer />
           {location.pathname === "/settings" ? <SettingsPage /> : null}
         </WatchProgressProvider>
