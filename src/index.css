@@ -936,3 +936,41 @@ body:has([data-content-modal="true"]) [data-base-ui-inert][role="presentation"] 
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Click-only interaction feedback: restrained press response with a soft release. */
+@layer components {
+  :where(button, a[href], [role="button"]) {
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      color 450ms ease,
+      background-color 650ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 650ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 450ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  :where(button, a[href], [role="button"]):active {
+    transform: scale(0.975);
+    transition-duration: 120ms;
+  }
+
+  .nav-pill-item {
+    transition:
+      color 450ms ease,
+      background-color 650ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 650ms cubic-bezier(0.16, 1, 0.3, 1),
+      transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .nav-pill-item:active {
+    transform: scale(0.97);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where(button, a[href], [role="button"]),
+    .nav-pill-item {
+      transition-duration: 1ms !important;
+    }
+  }
+}
