@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useClerk, useUser } from "@clerk/react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -139,10 +139,44 @@ export function Header() {
   const { scrolled, hidden } = useHeaderScroll();
   const install = useInstallPrompt();
   const searchFieldRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  const [navIndicator, setNavIndicator] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchOffset, setSearchOffset] = useState(12);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedTitle, setSelectedTitle] = useState<ContentCard | null>(null);
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+
+    const updateIndicator = () => {
+      const activeItem = nav.querySelector<HTMLElement>('.nav-pill-item[data-current="true"]');
+      if (!activeItem) {
+        setNavIndicator(null);
+        return;
+      }
+      const navRect = nav.getBoundingClientRect();
+      const itemRect = activeItem.getBoundingClientRect();
+      setNavIndicator({
+        left: itemRect.left - navRect.left,
+        top: itemRect.top - navRect.top,
+        width: itemRect.width,
+        height: itemRect.height
+      });
+    };
+
+    updateIndicator();
+    const observer = new ResizeObserver(updateIndicator);
+    observer.observe(nav);
+    Array.from(nav.children).forEach((child) => observer.observe(child));
+    window.addEventListener("resize", updateIndicator);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateIndicator);
+    };
+  }, [pathname]);
 
   const openSearch = () => {
     const field = searchFieldRef.current?.getBoundingClientRect();
@@ -181,7 +215,12 @@ export function Header() {
         className="app-header"
       >
         <Brand />
-        <nav className="nav-pill ml-2" aria-label="Primary navigation">
+        <nav ref={navRef} className="nav-pill ml-2" aria-label="Primary navigation">
+          <span
+            aria-hidden="true"
+            className="nav-pill-indicator"
+            style={navIndicator ?? { opacity: 0 }}
+          />
           {primaryNav.map((item) => (
             <Link
               key={item.href}
