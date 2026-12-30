@@ -2,6 +2,10 @@
 @import "@fishy/ui/theme.css";
 @source "./**/*.{ts,tsx}";
 
+:root {
+  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 @font-face {
   font-family: "Archivo";
   font-style: normal;
@@ -357,12 +361,12 @@
     content: "";
     pointer-events: none;
     transition:
-      left 220ms cubic-bezier(0.22, 1, 0.36, 1),
-      width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      left 300ms var(--motion-ease-out),
+      width 300ms var(--motion-ease-out);
   }
 
   .nav-pill-item {
-    @apply relative z-10 inline-flex h-8.5 items-center gap-1.5 border border-transparent px-4 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground;
+    @apply relative z-10 inline-flex h-8.5 items-center gap-1.5 border border-transparent px-4 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors duration-200 hover:bg-foreground/5 hover:text-foreground;
     border-radius: var(--radius-control);
   }
 
@@ -372,13 +376,13 @@
   }
 
   .route-transition {
-    animation: route-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: route-enter 280ms var(--motion-ease-out) both;
   }
 
   @keyframes route-enter {
     from {
-      opacity: 0.82;
-      transform: translateY(5px);
+      opacity: 0.86;
+      transform: translateY(7px);
     }
     to {
       opacity: 1;
@@ -400,14 +404,14 @@
   .app-bottom-nav a,
   .app-bottom-nav button {
     transition:
-      color 150ms ease,
-      background-color 150ms ease,
-      transform 150ms ease;
+      color 180ms var(--motion-ease-out),
+      background-color 180ms var(--motion-ease-out),
+      transform 180ms var(--motion-ease-out);
   }
 
   .app-bottom-nav a:active,
   .app-bottom-nav button:active {
-    transform: scale(0.96);
+    transform: scale(0.98);
   }
 
   .app-header ~ main {
