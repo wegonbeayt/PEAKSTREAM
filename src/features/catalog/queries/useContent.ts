@@ -676,31 +676,36 @@ export function usePaginatedContent(
         watchProviderId,
         minVoteCount: sortBy === "rating" ? 100 : 25
       };
-      // TMDB returns 20 results per source page while the UI shows 24 cards.
-      // Read enough consecutive source pages from the beginning, then slice the
-      // requested 24-card window so pagination never skips titles between pages.
-      const sourcePagesNeeded = Math.ceil((page * limit) / 20);
-      const sourcePages = await Promise.all(
-        Array.from({ length: sourcePagesNeeded }, (_, index) => {
-          const pageOptions = { ...options, page: index + 1 };
-          return type === "tv"
-            ? tmdbTvShows.discover(controller.signal, apiKey(), pageOptions)
-            : tmdbMovies.discover(controller.signal, apiKey(), pageOptions);
-        })
-      );
-      const unique = new Map<string, ContentCard>();
-      for (const source of sourcePages) {
+      // TMDB returns up to 20 results per source page. Continue fetching
+      // until this catalog page has enough usable cards, because titles without
+      // poster artwork are intentionally omitted by the TMDB mapper.
+      const allItems = new Map<string, ContentCard>();
+      let sourcePage = 1;
+      let totalSourcePages = 1;
+      let totalResults = 0;
+      const requiredItems = page * limit + 1;
+      while (sourcePage <= totalSourcePages && allItems.size < requiredItems) {
+        const pageOptions = { ...options, page: sourcePage };
+        const source =
+          type === "tv"
+            ? await tmdbTvShows.discover(controller.signal, apiKey(), pageOptions)
+            : await tmdbMovies.discover(controller.signal, apiKey(), pageOptions);
+        if (sourcePage === 1) {
+          totalSourcePages = source.totalPages;
+          totalResults = source.totalResults;
+        }
         for (const item of source.items) {
           const card = cardFromTmdb(item);
-          if (card) unique.set(card._id, card);
+          if (card) allItems.set(card._id, card);
         }
+        sourcePage += 1;
       }
-      const allItems = [...unique.values()];
+      const orderedItems = [...allItems.values()];
       const startIndex = (page - 1) * limit;
       return {
-        items: allItems.slice(startIndex, startIndex + limit),
-        totalPages: Math.ceil((sourcePages[0]?.totalResults ?? 0) / limit),
-        totalResults: sourcePages[0]?.totalResults ?? 0
+        items: orderedItems.slice(startIndex, startIndex + limit),
+        totalPages: Math.ceil(totalResults / limit),
+        totalResults
       };
     };
 
