@@ -676,28 +676,38 @@ export function usePaginatedContent(
         watchProviderId,
         minVoteCount: sortBy === "rating" ? 100 : 25
       };
-      // TMDB returns 20 results per API page. Load two source pages for each
-      // catalog page so content-policy filtering does not leave the grid sparse.
-      const sourcePage = (page - 1) * 2 + 1;
+      // TMDB returns at most 20 results per source page, and some entries
+      // cannot become cards (for example, titles without poster artwork).
+      // Fetch four source pages per catalog page to reliably fill the 24-card grid.
+      const SOURCE_PAGES_PER_CATALOG_PAGE = 4;
+      const sourcePage = (page - 1) * SOURCE_PAGES_PER_CATALOG_PAGE + 1;
       const fetchPage = (requestedPage: number) => {
         const pageOptions = { ...options, page: requestedPage };
         return type === "tv"
           ? tmdbTvShows.discover(controller.signal, apiKey(), pageOptions)
           : tmdbMovies.discover(controller.signal, apiKey(), pageOptions);
       };
-      const [firstPage, secondPage] = await Promise.all([
-        fetchPage(sourcePage),
-        fetchPage(sourcePage + 1)
-      ]);
-      const items = [firstPage, secondPage]
-        .flatMap((data) => data.items)
-        .filter((item) => !isBlockedContent({ tmdbId: item.tmdbId, type: item.type }))
-        .map(cardFromTmdb)
-        .filter((item): item is ContentCard => item !== null);
+      const sourcePages = await Promise.all(
+        Array.from({ length: SOURCE_PAGES_PER_CATALOG_PAGE }, (_, index) =>
+          fetchPage(sourcePage + index)
+        )
+      );
+      const unique = new Map<string, ContentCard>();
+      for (const source of sourcePages) {
+        for (const item of source.items) {
+          const card = cardFromTmdb(item);
+          if (card && !isBlockedContent({ tmdbId: card.tmdbId, type: card.type })) {
+            unique.set(card._id, card);
+          }
+        }
+      }
       return {
-        items,
-        totalPages: Math.ceil(Math.max(firstPage.totalPages, secondPage.totalPages) / 2),
-        totalResults: Math.max(0, firstPage.totalResults - 0)
+        items: [...unique.values()],
+        totalPages: Math.ceil(
+          Math.max(...sourcePages.map((source) => source.totalPages)) /
+            SOURCE_PAGES_PER_CATALOG_PAGE
+        ),
+        totalResults: sourcePages[0]?.totalResults ?? 0
       };
     };
 
