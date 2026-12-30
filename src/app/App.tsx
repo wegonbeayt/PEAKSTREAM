@@ -13,7 +13,6 @@ import {
 } from "@/features/catalog/queries/useContent";
 import { ServiceRail } from "@/ui/components/ServiceRail";
 import { MoviePopularityRow } from "@/ui/components/MoviePopularityRow";
-import { SeriesPopularityRow } from "@/ui/components/SeriesPopularityRow";
 import type { ContentType } from "@content/contentMetadata";
 import { useContinueWatching } from "@/features/library/useWatchHistory";
 import { useAppSettings } from "@/features/settings/useAppSettings";
@@ -115,7 +114,6 @@ function HomepageContent({
   const location = useLocation();
   const homepage = useHomepageContent();
   const categories = homepage?.categories ?? [];
-  const popularSeries = categories.find((category) => category.id === "tvshows")?.content ?? [];
   const newReleases = categories.find((category) => category.id === "new");
   const featuredContent = homepage?.featured;
   const continueWatching = useContinueWatching(settings.showContinueWatchingRow, 20) ?? [];
@@ -190,7 +188,6 @@ function HomepageContent({
             />
 
             <MoviePopularityRow feeds={homepage.movieRankings} onPlay={handlePlay} />
-            <SeriesPopularityRow content={popularSeries} onPlay={handlePlay} />
 
             <section className="page-shell-wide py-6 sm:py-9">
               <ServiceRail

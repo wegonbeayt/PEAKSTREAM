@@ -327,11 +327,7 @@ export function useHomepageContent() {
       return {
         featured: featured.filter((item): item is ContentFeatured => item !== null),
         movieRankings,
-        categories: [
-          { id: "movies", title: "Popular Movies", content: popularMovies },
-          { id: "tvshows", title: "Popular TV Shows", content: popularTv },
-          { id: "new", title: "New Releases", content: newReleases }
-        ]
+        categories: [{ id: "new", title: "New Releases", content: newReleases }]
       };
     },
     undefined,
