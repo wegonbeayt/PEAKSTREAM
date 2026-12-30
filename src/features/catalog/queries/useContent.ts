@@ -307,20 +307,22 @@ export function useHomepageContent() {
           (left, right) => (right.popularity ?? 0) - (left.popularity ?? 0)
         )
       };
+      const featuredMovies = movieRankings.trending.slice(0, 2);
       const featured = await Promise.all(
-        [...popularMovies.slice(0, 2), ...popularTv.slice(0, 2)].map(
-          async (card): Promise<ContentFeatured | null> => {
-            const detail = await tmdbFor(card.type).details(card.tmdbId ?? "", apiKey(), signal);
-            return detail
-              ? ({
-                  ...card,
-                  ...detail,
-                  backdropUrl: detail.backdropUrl || card.posterUrl,
-                  trending: true
-                } satisfies ContentFeatured)
-              : null;
-          }
-        )
+        [
+          ...(featuredMovies.length > 0 ? featuredMovies : popularMovies.slice(0, 2)),
+          ...popularTv.slice(0, 2)
+        ].map(async (card): Promise<ContentFeatured | null> => {
+          const detail = await tmdbFor(card.type).details(card.tmdbId ?? "", apiKey(), signal);
+          return detail
+            ? ({
+                ...card,
+                ...detail,
+                backdropUrl: detail.backdropUrl || card.posterUrl,
+                trending: true
+              } satisfies ContentFeatured)
+            : null;
+        })
       );
       return {
         featured: featured.filter((item): item is ContentFeatured => item !== null),

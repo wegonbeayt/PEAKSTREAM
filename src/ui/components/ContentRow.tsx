@@ -58,7 +58,7 @@ export function ContentRow({
   const { scrollRef, updateEdges, arrows } = useRailScroll(title, items.length);
   const dragHandlers = useDragScroll({ glide: true });
 
-  if (content.length === 0 && !filter) return null;
+  if (content.length === 0 && !filter && !emptyMessage) return null;
 
   return (
     <section data-fishy-content-row className="py-6 sm:py-9">
