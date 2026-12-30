@@ -14,6 +14,7 @@ import {
 import { ServiceRail } from "@/ui/components/ServiceRail";
 import { popularTitles } from "@/features/catalog/popularTitles";
 import { useTrendingTopTen } from "@/features/catalog/queries/useTrendingTopTen";
+import { useMostWatched } from "@/features/catalog/queries/useMostWatched";
 import type { ContentType } from "@content/contentMetadata";
 import { useContinueWatching } from "@/features/library/useWatchHistory";
 import { useAppSettings } from "@/features/settings/useAppSettings";
@@ -119,6 +120,7 @@ function HomepageContent({
   const continueWatching = useContinueWatching(settings.showContinueWatchingRow, 20) ?? [];
   const { recommendations } = useRecommendations(20, "all", 0, !!isSignedIn);
   const trendingTopTen = useTrendingTopTen();
+  const mostWatched = useMostWatched();
   const isDiscoverMode = location.pathname === "/discover";
 
   if (homepage === undefined) {
@@ -193,6 +195,12 @@ function HomepageContent({
               content={trendingTopTen.items.length > 0 ? trendingTopTen.items : popularTitles(categories)}
               onPlay={handlePlay}
               ranked
+            />
+
+            <ContentRow
+              title="Most Watched"
+              content={mostWatched.items}
+              onPlay={handlePlay}
             />
 
             <section className="page-shell-wide py-6 sm:py-9">
