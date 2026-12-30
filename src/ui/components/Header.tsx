@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useClerk, useUser } from "@clerk/react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -97,9 +97,7 @@ function MobileNavLink({
         tab
           ? "min-w-0 flex-1 flex-col justify-center gap-1 px-1 py-1 text-[10px] leading-none"
           : "gap-3 px-3 text-sm"
-      } ${active ? "text-foreground" : "text-muted-foreground hover:text-foreground"} ${
-        active && !tab ? "bg-foreground/10" : ""
-      }`}
+      } ${active ? "bg-foreground/10 text-foreground" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"}`}
     >
       <item.icon className={tab ? "h-5 w-5 shrink-0" : "h-4.5 w-4.5 shrink-0"} />
       <span className="max-w-full truncate">{item.label}</span>
@@ -131,6 +129,7 @@ export function Header() {
   const { isSignedIn, user } = useUser();
   const { signOut } = useClerk();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const openSignIn = () =>
     navigate("/sign-in", {
       state: { from: window.location.pathname + window.location.search }
@@ -143,6 +142,27 @@ export function Header() {
   const [searchOffset, setSearchOffset] = useState(12);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedTitle, setSelectedTitle] = useState<ContentCard | null>(null);
+
+  useLayoutEffect(() => {
+    const nav = document.querySelector<HTMLElement>(".nav-pill");
+    if (!nav) return;
+    const updateActivePill = () => {
+      const active = nav.querySelector<HTMLElement>('[data-nav-active="true"]');
+      if (!active) return;
+      const navBounds = nav.getBoundingClientRect();
+      const activeBounds = active.getBoundingClientRect();
+      nav.style.setProperty("--nav-pill-x", `${activeBounds.left - navBounds.left}px`);
+      nav.style.setProperty("--nav-pill-width", `${activeBounds.width}px`);
+    };
+    updateActivePill();
+    const observer = new ResizeObserver(updateActivePill);
+    observer.observe(nav);
+    window.addEventListener("resize", updateActivePill);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateActivePill);
+    };
+  }, [pathname]);
 
   const openSearch = () => {
     const field = searchFieldRef.current?.getBoundingClientRect();
@@ -187,6 +207,7 @@ export function Header() {
               key={item.href}
               to={item.href}
               data-current={isActive(item.href)}
+              data-nav-active={isActive(item.href)}
               aria-current={isActive(item.href) ? "page" : undefined}
               className="nav-pill-item max-lg:px-3"
             >
@@ -197,6 +218,7 @@ export function Header() {
             <DropdownMenuTrigger
               className="nav-pill-item max-lg:px-3"
               data-current={browseNav.some((item) => isActive(item.href))}
+              data-nav-active={browseNav.some((item) => isActive(item.href))}
             >
               Browse
               <ChevronDown className="h-4 w-4" aria-hidden="true" />
