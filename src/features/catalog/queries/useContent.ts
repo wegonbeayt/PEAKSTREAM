@@ -676,17 +676,28 @@ export function usePaginatedContent(
         watchProviderId,
         minVoteCount: sortBy === "rating" ? 100 : 25
       };
-      const data =
-        type === "tv"
-          ? await tmdbTvShows.discover(controller.signal, apiKey(), options)
-          : await tmdbMovies.discover(controller.signal, apiKey(), options);
+      // TMDB returns 20 results per API page. Load two source pages for each
+      // catalog page so content-policy filtering does not leave the grid sparse.
+      const sourcePage = (page - 1) * 2 + 1;
+      const fetchPage = (requestedPage: number) => {
+        const pageOptions = { ...options, page: requestedPage };
+        return type === "tv"
+          ? tmdbTvShows.discover(controller.signal, apiKey(), pageOptions)
+          : tmdbMovies.discover(controller.signal, apiKey(), pageOptions);
+      };
+      const [firstPage, secondPage] = await Promise.all([
+        fetchPage(sourcePage),
+        fetchPage(sourcePage + 1)
+      ]);
+      const items = [firstPage, secondPage]
+        .flatMap((data) => data.items)
+        .filter((item) => !isBlockedContent({ tmdbId: item.tmdbId, type: item.type }))
+        .map(cardFromTmdb)
+        .filter((item): item is ContentCard => item !== null);
       return {
-        items: data.items
-          .filter((item) => !isBlockedContent({ tmdbId: item.tmdbId, type: item.type }))
-          .map(cardFromTmdb)
-          .filter((item): item is ContentCard => item !== null),
-        totalPages: data.totalPages,
-        totalResults: data.totalResults
+        items,
+        totalPages: Math.ceil(Math.max(firstPage.totalPages, secondPage.totalPages) / 2),
+        totalResults: Math.max(0, firstPage.totalResults - 0)
       };
     };
 
