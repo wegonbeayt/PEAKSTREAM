@@ -39,6 +39,7 @@ export function TitleCard({
   actions
 }: TitleCardProps) {
   const [failedUrl, setFailedUrl] = useState<string>();
+  const displayTitle = title.trim() || "Title unavailable";
   const showImage = imageUrl && failedUrl !== imageUrl;
   const inProgress = progress !== undefined && progress > 0;
   const progressLabel =
@@ -71,7 +72,7 @@ export function TitleCard({
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center bg-muted px-3 text-center">
-            <span className="line-clamp-3 text-xs font-medium text-muted-foreground">{title}</span>
+            <span className="line-clamp-3 text-xs font-medium text-muted-foreground">{displayTitle}</span>
           </div>
         )}
         {logo}
@@ -84,7 +85,7 @@ export function TitleCard({
         ) : null}
       </div>
       <div className="mt-3 min-w-0 px-0.5">
-        <h3 className="truncate text-sm leading-tight font-semibold tracking-normal" title={title}>
+        <h3 className="truncate text-sm leading-tight font-semibold tracking-normal" title={displayTitle}>
           {title}
         </h3>
         <MetaLine
