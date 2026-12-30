@@ -103,6 +103,18 @@ export default defineSchema({
     .index("by_content_season_episode", ["contentId", "seasonNumber", "episodeNumber"])
     .index("by_content_season", ["contentId", "seasonNumber"]),
 
+  moviePopularitySnapshots: defineTable({
+    capturedAt: v.number(),
+    movies: v.array(
+      v.object({
+        tmdbId: v.number(),
+        title: v.string(),
+        posterPath: v.optional(v.string()),
+        rank: v.number()
+      })
+    )
+  }).index("by_captured_at", ["capturedAt"]),
+
   maintenanceRateLimits: defineTable({
     identity: v.string(),
     action: v.string(),
