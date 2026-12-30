@@ -41,7 +41,7 @@ export type MediaMode = "movie" | "tv" | "anime";
 const PAGE_SIZE = 24;
 const ANILIST_MAX_BROWSE_PAGE = 50;
 const BROWSE_GRID_CLASS =
-  "grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8";
+  "grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7";
 
 const ANIME_SORT_OPTIONS: Array<{ value: AnimeSort; label: string }> = [
   { value: "popular", label: "Popular" },

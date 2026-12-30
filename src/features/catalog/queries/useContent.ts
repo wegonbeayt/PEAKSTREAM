@@ -281,28 +281,32 @@ export function useHomepageContent() {
     true,
     [],
     async (signal) => {
-      const [movies, shows, releases] = await Promise.all([
+      const [movies, shows, releases, weeklyTrending] = await Promise.all([
         tmdbMovies.popularList(signal, apiKey()),
         tmdbTvShows.popularList(signal, apiKey()),
-        tmdbMovies.nowPlayingList(signal, apiKey())
+        tmdbMovies.nowPlayingList(signal, apiKey()),
+        createTMDBClient(createTMDBRequest(apiKey())).list("/trending/all/week", { page: 1 }, signal)
       ]);
       const popularMovies = cardsFromList(movies, "movie");
       const popularTv = cardsFromList(shows, "tv");
       const newReleases = cardsFromList(releases, "movie");
+      const trendingCards = collectContentCards([{ data: weeklyTrending }])
+        .filter((item) => !isBlockedContent({ tmdbId: item.tmdbId, type: item.type }))
+        .slice(0, 5)
+        .map(cardFromTmdb)
+        .filter((item): item is ContentCard => item !== null);
       const featured = await Promise.all(
-        [...popularMovies.slice(0, 2), ...popularTv.slice(0, 2)].map(
-          async (card): Promise<ContentFeatured | null> => {
-            const detail = await tmdbFor(card.type).details(card.tmdbId ?? "", apiKey(), signal);
-            return detail
-              ? ({
-                  ...card,
-                  ...detail,
-                  backdropUrl: detail.backdropUrl || card.posterUrl,
-                  trending: true
-                } satisfies ContentFeatured)
-              : null;
-          }
-        )
+        trendingCards.map(async (card): Promise<ContentFeatured | null> => {
+          const detail = await tmdbFor(card.type).details(card.tmdbId ?? "", apiKey(), signal);
+          return detail
+            ? ({
+                ...card,
+                ...detail,
+                backdropUrl: detail.backdropUrl || card.backdropUrl || card.posterUrl,
+                trending: true
+              } satisfies ContentFeatured)
+            : null;
+        })
       );
       return {
         featured: featured.filter((item): item is ContentFeatured => item !== null),
@@ -314,7 +318,7 @@ export function useHomepageContent() {
       };
     },
     undefined,
-    "homepage-content-v1"
+    "homepage-content-v2"
   );
   return result.value;
 }
@@ -672,17 +676,36 @@ export function usePaginatedContent(
         watchProviderId,
         minVoteCount: sortBy === "rating" ? 100 : 25
       };
-      const data =
-        type === "tv"
-          ? await tmdbTvShows.discover(controller.signal, apiKey(), options)
-          : await tmdbMovies.discover(controller.signal, apiKey(), options);
+      // TMDB returns up to 20 results per source page. Continue fetching
+      // until this catalog page has enough usable cards, because titles without
+      // poster artwork are intentionally omitted by the TMDB mapper.
+      const allItems = new Map<string, ContentCard>();
+      let sourcePage = 1;
+      let totalSourcePages = 1;
+      let totalResults = 0;
+      const requiredItems = page * limit + 1;
+      while (sourcePage <= totalSourcePages && allItems.size < requiredItems) {
+        const pageOptions = { ...options, page: sourcePage };
+        const source =
+          type === "tv"
+            ? await tmdbTvShows.discover(controller.signal, apiKey(), pageOptions)
+            : await tmdbMovies.discover(controller.signal, apiKey(), pageOptions);
+        if (sourcePage === 1) {
+          totalSourcePages = source.totalPages;
+          totalResults = source.totalResults;
+        }
+        for (const item of source.items) {
+          const card = cardFromTmdb(item);
+          if (card) allItems.set(card._id, card);
+        }
+        sourcePage += 1;
+      }
+      const orderedItems = [...allItems.values()];
+      const startIndex = (page - 1) * limit;
       return {
-        items: data.items
-          .filter((item) => !isBlockedContent({ tmdbId: item.tmdbId, type: item.type }))
-          .map(cardFromTmdb)
-          .filter((item): item is ContentCard => item !== null),
-        totalPages: data.totalPages,
-        totalResults: data.totalResults
+        items: orderedItems.slice(startIndex, startIndex + limit),
+        totalPages: Math.ceil(totalResults / limit),
+        totalResults
       };
     };
 
