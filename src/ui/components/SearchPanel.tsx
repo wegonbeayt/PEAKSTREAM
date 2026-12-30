@@ -12,7 +12,6 @@ import {
   DialogTitle
 } from "@fishy/ui";
 import { useHomepageContent } from "@/features/catalog/queries/useContent";
-import { popularTitles } from "@/features/catalog/popularTitles";
 import {
   addRecentSearch,
   clearRecentSearches,
@@ -60,7 +59,7 @@ function SearchPanelBody({
   const [recent, setRecent] = useState(readRecentSearches);
   const homepage = useHomepageContent();
   const query = input.trim();
-  const trending = popularTitles(homepage?.categories).slice(0, 6);
+  const trending = homepage?.movieRankings.trending.slice(0, 6) ?? [];
   const matchingPages = pages.filter((page) =>
     page.label.toLowerCase().includes(query.toLowerCase())
   );
@@ -142,7 +141,7 @@ function SearchPanelBody({
             ) : null}
             {trending.length > 0 ? (
               <section>
-                <p className="eyebrow mb-3 px-2">Everyone’s watching</p>
+                <p className="eyebrow mb-3 px-2">Trending on TMDB this week</p>
                 <CommandGroup>
                   {trending.map((title, index) => (
                     <CommandItem

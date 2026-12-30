@@ -62,6 +62,12 @@ export interface BrowsePageResult {
   isLoading: boolean;
 }
 
+export interface MoviePopularityFeeds {
+  trending: ContentCard[];
+  popular: ContentCard[];
+  upcoming: ContentCard[];
+}
+
 export type ContentSort = "trending" | "popular" | "new" | "rating" | "year";
 export type AnimeMediaFilter = "all" | "movie" | "tv";
 export type AnimeSort = "popular" | "newest" | "oldest" | "top-rated";
@@ -281,14 +287,26 @@ export function useHomepageContent() {
     true,
     [],
     async (signal) => {
-      const [movies, shows, releases] = await Promise.all([
+      const tmdb = createTMDBClient(createTMDBRequest(apiKey()));
+      const [movies, shows, releases, trendingMovies, upcomingMovies] = await Promise.all([
         tmdbMovies.popularList(signal, apiKey()),
         tmdbTvShows.popularList(signal, apiKey()),
-        tmdbMovies.nowPlayingList(signal, apiKey())
+        tmdbMovies.nowPlayingList(signal, apiKey()),
+        tmdb.discover("movie", { sortBy: "trending", signal }),
+        tmdb.list("/movie/upcoming", {}, signal)
       ]);
       const popularMovies = cardsFromList(movies, "movie");
       const popularTv = cardsFromList(shows, "tv");
       const newReleases = cardsFromList(releases, "movie");
+      const movieRankings: MoviePopularityFeeds = {
+        trending: trendingMovies.items
+          .map(cardFromTmdb)
+          .filter((item): item is ContentCard => item !== null),
+        popular: popularMovies,
+        upcoming: cardsFromList(upcomingMovies, "movie").sort(
+          (left, right) => (right.popularity ?? 0) - (left.popularity ?? 0)
+        )
+      };
       const featured = await Promise.all(
         [...popularMovies.slice(0, 2), ...popularTv.slice(0, 2)].map(
           async (card): Promise<ContentFeatured | null> => {
@@ -306,6 +324,7 @@ export function useHomepageContent() {
       );
       return {
         featured: featured.filter((item): item is ContentFeatured => item !== null),
+        movieRankings,
         categories: [
           { id: "movies", title: "Popular Movies", content: popularMovies },
           { id: "tvshows", title: "Popular TV Shows", content: popularTv },
@@ -314,7 +333,7 @@ export function useHomepageContent() {
       };
     },
     undefined,
-    "homepage-content-v1"
+    "homepage-content-v2"
   );
   return result.value;
 }

@@ -12,7 +12,7 @@ import {
   useRecommendations
 } from "@/features/catalog/queries/useContent";
 import { ServiceRail } from "@/ui/components/ServiceRail";
-import { popularTitles } from "@/features/catalog/popularTitles";
+import { MoviePopularityRow } from "@/ui/components/MoviePopularityRow";
 import type { ContentType } from "@content/contentMetadata";
 import { useContinueWatching } from "@/features/library/useWatchHistory";
 import { useAppSettings } from "@/features/settings/useAppSettings";
@@ -186,12 +186,7 @@ function HomepageContent({
               viewAllHref={isSignedIn ? "/history" : undefined}
             />
 
-            <ContentRow
-              title="The Peak 10"
-              content={popularTitles(categories)}
-              onPlay={handlePlay}
-              ranked
-            />
+            <MoviePopularityRow feeds={homepage.movieRankings} onPlay={handlePlay} />
 
             <section className="page-shell-wide py-6 sm:py-9">
               <ServiceRail
