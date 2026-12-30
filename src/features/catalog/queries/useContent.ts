@@ -281,28 +281,32 @@ export function useHomepageContent() {
     true,
     [],
     async (signal) => {
-      const [movies, shows, releases] = await Promise.all([
+      const [movies, shows, releases, weeklyTrending] = await Promise.all([
         tmdbMovies.popularList(signal, apiKey()),
         tmdbTvShows.popularList(signal, apiKey()),
-        tmdbMovies.nowPlayingList(signal, apiKey())
+        tmdbMovies.nowPlayingList(signal, apiKey()),
+        createTMDBClient(createTMDBRequest(apiKey())).list("/trending/all/week", { page: 1 }, signal)
       ]);
       const popularMovies = cardsFromList(movies, "movie");
       const popularTv = cardsFromList(shows, "tv");
       const newReleases = cardsFromList(releases, "movie");
+      const trendingCards = collectContentCards([{ data: weeklyTrending }])
+        .filter((item) => !isBlockedContent({ tmdbId: item.tmdbId, type: item.type }))
+        .slice(0, 5)
+        .map(cardFromTmdb)
+        .filter((item): item is ContentCard => item !== null);
       const featured = await Promise.all(
-        [...popularMovies.slice(0, 2), ...popularTv.slice(0, 2)].map(
-          async (card): Promise<ContentFeatured | null> => {
-            const detail = await tmdbFor(card.type).details(card.tmdbId ?? "", apiKey(), signal);
-            return detail
-              ? ({
-                  ...card,
-                  ...detail,
-                  backdropUrl: detail.backdropUrl || card.posterUrl,
-                  trending: true
-                } satisfies ContentFeatured)
-              : null;
-          }
-        )
+        trendingCards.map(async (card): Promise<ContentFeatured | null> => {
+          const detail = await tmdbFor(card.type).details(card.tmdbId ?? "", apiKey(), signal);
+          return detail
+            ? ({
+                ...card,
+                ...detail,
+                backdropUrl: detail.backdropUrl || card.backdropUrl || card.posterUrl,
+                trending: true
+              } satisfies ContentFeatured)
+            : null;
+        })
       );
       return {
         featured: featured.filter((item): item is ContentFeatured => item !== null),
@@ -314,7 +318,7 @@ export function useHomepageContent() {
       };
     },
     undefined,
-    "homepage-content-v1"
+    "homepage-content-v2"
   );
   return result.value;
 }
