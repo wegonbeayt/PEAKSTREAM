@@ -24,6 +24,8 @@ interface ContentRowProps {
   viewAllHref?: string;
   /** Shows the top ten as posters with large rank numerals. */
   ranked?: boolean;
+  /** Full lists for the film/series tabs, when `content` is a short mixed list. */
+  byType?: Record<ContentType, ContentCard[]>;
   /** Replaces the built-in film/series filter for rows that filter at the source. */
   filter?: ReactNode;
 }
@@ -40,6 +42,7 @@ export function ContentRow({
   onPlay,
   viewAllHref,
   ranked = false,
+  byType,
   filter
 }: ContentRowProps) {
   const navigate = useNavigate();
@@ -48,7 +51,9 @@ export function ContentRow({
   const hasBothTypes =
     content.some((item) => item.type === "movie") && content.some((item) => item.type === "tv");
   const matching =
-    type === "all" || !hasBothTypes ? content : content.filter((item) => item.type === type);
+    type === "all" || !hasBothTypes ? content : byType?.[type].length
+        ? byType[type]
+        : content.filter((item) => item.type === type);
   const items = ranked ? matching.slice(0, 10) : matching;
 
   const { scrollRef, updateEdges, arrows } = useRailScroll(title, items.length);

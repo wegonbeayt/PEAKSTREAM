@@ -9,6 +9,7 @@ import { App } from "./App";
 import { SignInPage } from "../pages/SignInPage";
 import { SignUpPage } from "../pages/SignUpPage";
 import { MediaBrowsePage } from "../pages/MediaBrowsePage";
+import { CollectionPage } from "../pages/CollectionPage";
 import { OwnersPicksPage } from "../pages/OwnersPicksPage";
 import { BookmarkPage } from "../pages/BookmarkPage";
 import { ReleaseCalendarPage } from "../pages/ReleaseCalendarPage";
@@ -132,6 +133,7 @@ function RoutedApp() {
             <Route path="/movies" element={<MediaBrowsePage mode="movie" />} />
             <Route path="/tv-shows" element={<MediaBrowsePage mode="tv" />} />
             <Route path="/anime" element={<MediaBrowsePage mode="anime" />} />
+            <Route path="/collections/:slug" element={<CollectionPage />} />
             <Route path="/best" element={<OwnersPicksPage />} />
             <Route path="/bookmark" element={<BookmarkPage />} />
             <Route path="/releases" element={<ReleaseCalendarPage />} />

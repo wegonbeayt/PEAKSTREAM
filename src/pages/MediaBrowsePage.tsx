@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, RotateCcw, X } from "lucide-react";
 import { Button, Select, SelectContent, SelectItem, SelectTrigger } from "@fishy/ui";
@@ -39,6 +39,30 @@ import { useSeoMeta } from "@/shared/seo/useSeoMeta";
 export type MediaMode = "movie" | "tv" | "anime";
 
 const PAGE_SIZE = 24;
+// About PAGE_SIZE titles, rounded up to fill the last row of BROWSE_GRID_CLASS.
+function fullRowPageSize() {
+  const [, columns] = (
+    [
+      [96, 7],
+      [80, 6],
+      [64, 5],
+      [48, 4],
+      [40, 3]
+    ] as const
+  ).find(([rem]) => window.matchMedia?.(`(min-width: ${rem}rem)`).matches) ?? [0, 2];
+  return Math.ceil(PAGE_SIZE / columns) * columns;
+}
+
+function useFullRowPageSize() {
+  const [size, setSize] = useState(fullRowPageSize);
+  useEffect(() => {
+    const update = () => setSize(fullRowPageSize());
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return size;
+}
+
 const ANILIST_MAX_BROWSE_PAGE = 50;
 const BROWSE_GRID_CLASS =
   "grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7";
@@ -214,11 +238,12 @@ function StandardMediaBrowsePage({ mode }: { mode: Exclude<MediaMode, "anime"> }
   const page = parsePageParam(searchParams.get("page"));
   const contentType = mode === "movie" ? "movie" : "tv";
   const service = STREAMING_SERVICES.find(({ slug }) => slug === searchParams.get("service"));
+  const pageSize = useFullRowPageSize();
   const paginated = usePaginatedContent(
     contentType,
     selectedGenre.query,
     sort,
-    PAGE_SIZE,
+    pageSize,
     page,
     service?.tmdbId
   );

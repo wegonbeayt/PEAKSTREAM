@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/collections/:slug",
+      "destination": "/index.html"
+    },
+    {
       "source": "/home",
       "destination": "/index.html"
     },

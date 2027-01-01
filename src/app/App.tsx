@@ -11,8 +11,7 @@ import {
   usePaginatedContent,
   useRecommendations
 } from "@/features/catalog/queries/useContent";
-import { ServiceRail } from "@/ui/components/ServiceRail";
-import { popularTitles } from "@/features/catalog/popularTitles";
+import { HomeCollections, ServicePicker } from "@/features/collections/HomeCollections";
 import { useTrendingTopTen } from "@/features/catalog/queries/useTrendingTopTen";
 import type { ContentType } from "@content/contentMetadata";
 import { useContinueWatching } from "@/features/library/useWatchHistory";
@@ -190,17 +189,21 @@ function HomepageContent({
 
             <ContentRow
               title="The Peak 10 · Trending this week"
-              content={trendingTopTen.items.length > 0 ? trendingTopTen.items : popularTitles(categories)}
+              content={trendingTopTen.items}
+              byType={trendingTopTen.byType}
               onPlay={handlePlay}
               ranked
             />
 
-            <section className="page-shell-wide py-6 sm:py-9">
-              <ServiceRail
-                hrefFor={(service) => `/movies?service=${service.slug}`}
-                onSelect={() => window.scrollTo({ top: 0, behavior: "instant" })}
-              />
-            </section>
+            <ServicePicker onPlay={handlePlay} />
+
+            <ContentRow
+              title="New releases"
+              content={categories.find((cat) => cat.id === "new")?.content ?? []}
+              onPlay={handlePlay}
+            />
+
+            <HomeCollections onPlay={handlePlay} />
 
             {recommendations.length > 0 && (
               <ContentRow
@@ -213,7 +216,7 @@ function HomepageContent({
 
             <AnimeRow onPlay={handlePlay} />
 
-            {categories.map((cat) => (
+            {categories.filter((cat) => cat.id !== "new").map((cat) => (
               <ContentRow
                 key={cat.id}
                 title={CATEGORY_TITLES[cat.id] ?? cat.title}

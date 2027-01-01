@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Button } from "@fishy/ui";
 import { STREAMING_SERVICES, type StreamingService } from "@/shared/config/streamingServices";
 import { SectionHeading } from "./UXPrimitives";
 import { useDragScroll } from "./useDragScroll";
@@ -9,15 +10,28 @@ interface ServiceRailProps {
   selected?: StreamingService;
   hrefFor: (service: StreamingService) => string;
   onSelect?: () => void;
+  /** Selects in place instead of following the link. */
+  onPick?: (service: StreamingService) => void;
+  onReset?: () => void;
 }
 
-export function ServiceRail({ eyebrow, selected, hrefFor, onSelect }: ServiceRailProps) {
+export function ServiceRail({ eyebrow, selected, hrefFor, onSelect, onPick, onReset }: ServiceRailProps) {
   const { scrollRef, updateEdges, arrows } = useRailScroll("services", STREAMING_SERVICES.length);
   const dragHandlers = useDragScroll();
 
   return (
     <>
-      <SectionHeading eyebrow={eyebrow} title="Pick a service" actions={arrows} />
+      <SectionHeading eyebrow={eyebrow} title="Pick a service" actions={
+          <>
+            {onReset && (
+              <Button variant="ghost" size="sm" onClick={onReset}>
+                Reset
+              </Button>
+            )}
+            {arrows}
+          </>
+        }
+      />
       <div
         ref={scrollRef}
         onScroll={updateEdges}
@@ -30,7 +44,13 @@ export function ServiceRail({ eyebrow, selected, hrefFor, onSelect }: ServiceRai
             <Link
               key={service.slug}
               to={hrefFor(service)}
-              onClick={onSelect}
+              onClick={(event) => {
+                onSelect?.();
+                if (onPick && !event.metaKey && !event.ctrlKey) {
+                  event.preventDefault();
+                  onPick(service);
+                }
+              }}
               aria-current={active ? "true" : undefined}
               className="group focus-ring w-20 shrink-0 rounded-2xl text-center sm:w-25.5"
             >
