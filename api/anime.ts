@@ -44,7 +44,9 @@ const fetchInTime = (input: string, init?: RequestInit) =>
 export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const query = canonicalQuery(url.searchParams);
-  if (url.search !== (query && `?${query}`)) {
+  // Compares what the query means. Vercel spells some characters its own way, so a query that is
+  // sent back for its spelling alone would come back unchanged, without end.
+  if (url.searchParams.toString() !== query) {
     return new Response(null, {
       status: 308,
       headers: { Location: `${url.pathname}${query && `?${query}`}`, "Cache-Control": "no-store" }

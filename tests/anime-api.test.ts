@@ -31,13 +31,17 @@ describe("the anime catalog", () => {
     ["an unknown name", "?media=tv&page=1&sort=popular&zz=1"],
     ["another order", "?page=1&media=tv&sort=popular"],
     ["a repeated name", "?media=tv&page=1&sort=popular&media=tv"],
-    ["another spelling", "?medi%61=tv&page=1&sort=popular"],
     ["a value that is not offered", "?media=tv&page=1&sort=popular&backend=miruro"]
   ])("sends %s to the cached answer without any work", async (_name, query) => {
     const response = await ask(query);
     expect(response.status).toBe(308);
     expect(response.headers.get("location")).toBe("/api/anime?media=tv&page=1&sort=popular");
     expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it("accepts the spelling that the host gives a query", async () => {
+    for (const title of ["K-On!%20%26%20friends%20~%20(TV)", "Journey's%20End", "100%25%20a%2Bb"])
+      expect((await ask(`?media=all&page=1&sort=popular&q=${title}`)).status, title).toBe(200);
   });
 
   it("drops values that are out of range", async () => {
