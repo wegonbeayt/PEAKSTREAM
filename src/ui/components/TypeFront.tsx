@@ -58,8 +58,8 @@ interface TypeFrontProps {
 /** What opens the Films and Series pages: a hero, the viewer's taste, and rows of that type only. */
 export function TypeFront({ type, title, onPlay }: TypeFrontProps) {
   const { settings } = useAppSettings();
-  const { taste, toggleGenre } = useTaste(type);
-  const { picks, because } = useTastePicks(type, taste);
+  const { taste, basis, toggleGenre } = useTaste(type);
+  const { picks, because } = useTastePicks(type, basis);
   const hero = useTypeHero(type, picks);
   const continueWatching = useContinueWatching(settings.showContinueWatchingRow, 100).filter(
     (item) => item.type === type
@@ -101,6 +101,8 @@ export function TypeFront({ type, title, onPlay }: TypeFrontProps) {
       </section>
 
       <ContentRow
+        // New picks start from the first one instead of wherever the row was scrolled to.
+        key={picks?.map(({ card }) => card._id).join()}
         title={`${title} picked for you`}
         content={(picks ?? []).map(({ card, reason }) => ({ ...card, note: reason }))}
         onPlay={onPlay}

@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@fishy/ui";
 import type { TasteGenre } from "@/features/catalog/taste";
+import { useDragScroll } from "./useDragScroll";
 
 /** Mountain outlines on a 200 by 100 grid: the whole peak, then its lit side. */
 const PEAKS = [
@@ -20,6 +21,7 @@ interface TasteRangeProps {
 /** The viewer's taste as a mountain range. Tapping a genre raises or lowers its peak. */
 export function TasteRange({ genres, onToggle }: TasteRangeProps) {
   const rangeRef = useRef<HTMLDivElement>(null);
+  const dragHandlers = useDragScroll();
 
   // A phone shows a third of the range, so start at the viewer's highest peak.
   useLayoutEffect(() => {
@@ -34,12 +36,16 @@ export function TasteRange({ genres, onToggle }: TasteRangeProps) {
   return (
     <div
       ref={rangeRef}
+      {...dragHandlers}
       role="group"
       aria-label="Genres you like"
       className="no-scrollbar relative overflow-x-auto"
     >
       {/* Cut off here, so the last slope does not make the range scroll. */}
-      <div className="flex overflow-hidden" style={{ minWidth: `${genres.length * 5}rem` }}>
+      <div
+        className="flex min-w-[calc(var(--peaks)*5rem)] overflow-hidden md:min-w-[calc(var(--peaks)*4rem)]"
+        style={{ "--peaks": genres.length } as CSSProperties}
+      >
         {genres.map((genre, index) => {
           const [outline, litSide] = PEAKS[index % PEAKS.length]!;
           const raised = genre.height > 0;

@@ -19,6 +19,12 @@ const HERO_TITLES = 5;
 const MAX_PICKS = 20;
 const MIN_SIMILAR = 6;
 
+interface PickBasis {
+  taste: Taste;
+  /** Watched and saved titles, which are not suggested again. */
+  known: ReadonlySet<string>;
+}
+
 /** What the viewer's history, Watchlist, and chosen genres say about one type of title. */
 export function useTaste(type: ContentType) {
   const history = useMyWatchHistory();
@@ -27,6 +33,17 @@ export function useTaste(type: ContentType) {
   const taste = useMemo(
     () => buildTaste(type, history, bookmarks, interests),
     [type, history, bookmarks, interests]
+  );
+
+  // Picks follow the library as it was when the page opened. Otherwise saving a suggestion would
+  // take it out of the row while the viewer is looking at it.
+  const [opened] = useState({ history, bookmarks });
+  const basis = useMemo<PickBasis>(
+    () => ({
+      taste: buildTaste(type, opened.history, opened.bookmarks, interests),
+      known: new Set([...opened.history, ...opened.bookmarks].map(({ _id }) => _id))
+    }),
+    [type, opened, interests]
   );
 
   const toggleGenre = (slug: string) => {
@@ -38,7 +55,7 @@ export function useTaste(type: ContentType) {
     setInterests(next);
   };
 
-  return { taste, toggleGenre };
+  return { taste, basis, toggleGenre };
 }
 
 const loadGenre = (type: ContentType, query: string) =>
@@ -66,9 +83,7 @@ async function loadSources(type: ContentType, taste: Taste) {
 }
 
 /** Suggestions with the reason for each. Empty without any taste, undefined while loading. */
-export function useTastePicks(type: ContentType, taste: Taste) {
-  const history = useMyWatchHistory();
-  const bookmarks = useBookmarks();
+export function useTastePicks(type: ContentType, { taste, known }: PickBasis) {
   const [sources, setSources] = useState<Awaited<ReturnType<typeof loadSources>>>();
   const signature = [
     ...taste.seeds.map(({ tmdbId }) => tmdbId),
@@ -87,7 +102,6 @@ export function useTastePicks(type: ContentType, taste: Taste) {
 
   return useMemo(() => {
     if (!sources) return { picks: undefined, because: [] };
-    const known = new Set<string>([...history, ...bookmarks].map(({ _id }) => _id));
     const picks = rankPicks(taste, [...sources.similar, ...sources.popular], known, MAX_PICKS);
     // Each title appears in one row only.
     const shown = new Set([...known, ...picks.map(({ card }) => card._id)]);
@@ -99,7 +113,7 @@ export function useTastePicks(type: ContentType, taste: Taste) {
       .filter(({ cards }) => cards.length >= MIN_SIMILAR)
       .slice(0, 2);
     return { picks, because };
-  }, [sources, taste, history, bookmarks]);
+  }, [sources, taste, known]);
 }
 
 export interface HeroTitle extends ContentFeatured {
