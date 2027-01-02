@@ -1,27 +1,18 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@fishy/ui";
 import { ServiceRail } from "@/ui/components/ServiceRail";
 import type { StreamingService } from "@/shared/config/streamingServices";
 import { ContentRow } from "@/ui/components/ContentRow";
 import { EmptyState, SectionHeading } from "@/ui/components/UXPrimitives";
+import { useNearViewport } from "@/ui/components/useNearViewport";
 import { useCuratedPicks } from "@/features/catalog/queries/useContent";
 import type { PlayHandler } from "@/shared/navigation/watchNavigation";
 import { ANIMATION, CURATED, SERVICES, STUDIOS, type Collection } from "./collections";
 import { useCollection } from "./useCollection";
 
 function CollectionRow({ collection, onPlay }: { collection: Collection; onPlay: PlayHandler }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-  const { items, isLoading } = useCollection(collection, 1, visible);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => entry?.isIntersecting && setVisible(true),
-      { rootMargin: "400px" }
-    );
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
+  const { ref, near } = useNearViewport<HTMLDivElement>();
+  const { items, isLoading } = useCollection(collection, 1, near);
 
   return (
     <div ref={ref} className="min-h-24">
@@ -43,24 +34,28 @@ function CollectionRow({ collection, onPlay }: { collection: Collection; onPlay:
 function Studios({ onPlay }: { onPlay: PlayHandler }) {
   const [selected, setSelected] = useState<(typeof STUDIOS)[number]>();
   const [logos, setLogos] = useState<Record<number, string>>({});
+  const { ref, near } = useNearViewport<HTMLElement>();
 
   useEffect(() => {
+    if (!near) return;
     const key = import.meta.env.TMDB_API_KEY?.trim();
-    void import("@fishy/providers/metadata/tmdb").then(({ createTMDBRequest, DEFAULT_TMDB_API_KEY }) => {
-      const request = createTMDBRequest(key || DEFAULT_TMDB_API_KEY);
-      for (const { companyId } of STUDIOS) {
-        void request(`/company/${companyId}`, {})
-          .then((data) => {
-            const path = (data as { logo_path?: string }).logo_path;
-            if (path) setLogos((all) => ({ ...all, [companyId]: path }));
-          })
-          .catch(() => {}); // The studio name stays as the label.
+    void import("@fishy/providers/metadata/tmdb").then(
+      ({ createTMDBRequest, DEFAULT_TMDB_API_KEY }) => {
+        const request = createTMDBRequest(key || DEFAULT_TMDB_API_KEY);
+        for (const { companyId } of STUDIOS) {
+          void request(`/company/${companyId}`, {})
+            .then((data) => {
+              const path = (data as { logo_path?: string }).logo_path;
+              if (path) setLogos((all) => ({ ...all, [companyId]: path }));
+            })
+            .catch(() => {}); // The studio name stays as the label.
+        }
       }
-    });
-  }, []);
+    );
+  }, [near]);
 
   return (
-    <section>
+    <section ref={ref}>
       <div className="page-shell-wide py-6">
         <SectionHeading
           title="Studios & Networks"
@@ -114,16 +109,33 @@ export function ServicePicker({ onPlay }: { onPlay: PlayHandler }) {
           onReset={selected ? () => setSelected(undefined) : undefined}
         />
       </section>
-      {collection && <CollectionRow key={collection.slug} collection={collection} onPlay={onPlay} />}
+      {collection && (
+        <CollectionRow key={collection.slug} collection={collection} onPlay={onPlay} />
+      )}
     </>
   );
 }
 
+function EditorsPicks({ onPlay }: { onPlay: PlayHandler }) {
+  const { ref, near } = useNearViewport<HTMLDivElement>();
+  const { movies, tv, isLoading } = useCuratedPicks({ enabled: near, anime: false });
+  return (
+    <div ref={ref}>
+      <ContentRow
+        title="Editor's Picks"
+        content={[...movies, ...tv]}
+        onPlay={onPlay}
+        viewAllHref="/best"
+        filter={isLoading ? <></> : undefined}
+      />
+    </div>
+  );
+}
+
 export function HomeCollections({ onPlay }: { onPlay: PlayHandler }) {
-  const picks = useCuratedPicks();
   return (
     <>
-      <ContentRow title="Editor's Picks" content={[...picks.movies, ...picks.tv]} onPlay={onPlay} viewAllHref="/best" />
+      <EditorsPicks onPlay={onPlay} />
       {CURATED.map((c) => (
         <CollectionRow key={c.slug} collection={c} onPlay={onPlay} />
       ))}

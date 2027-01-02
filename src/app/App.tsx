@@ -17,14 +17,14 @@ import type { ContentType } from "@content/contentMetadata";
 import { useContinueWatching } from "@/features/library/useWatchHistory";
 import { useAppSettings } from "@/features/settings/useAppSettings";
 import { createPlayHandler, type PlayHandler } from "@/shared/navigation/watchNavigation";
-import { Film, Loader2 } from "lucide-react";
+import { Film } from "lucide-react";
 import { Toaster } from "@fishy/ui";
 import { DiscoverContentMode } from "@/pages/DiscoverPage";
 import { useSeoMeta } from "@/shared/seo/useSeoMeta";
 import { UrlContentModal } from "@/ui/components/ContentModal";
 
 export function App() {
-  const { isLoaded, isSignedIn } = useUser();
+  const { isSignedIn } = useUser();
   const navigate = useNavigate();
   const { settings } = useAppSettings();
 
@@ -35,24 +35,6 @@ export function App() {
   });
 
   const handlePlay = createPlayHandler(navigate);
-
-  if (!isLoaded) {
-    return (
-      <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
-        <Toaster position="top-right" richColors />
-        <div className="flex flex-col items-center gap-4 text-center">
-          <div className="relative flex h-12 w-12 items-center justify-center">
-            <div className="absolute inset-0 rounded-xl bg-primary/20 animate-pulse" />
-            <div className="absolute inset-0 rounded-xl border-2 border-primary/40 animate-pulse" />
-            <Loader2 className="h-5 w-5 animate-spin text-primary relative z-10" />
-          </div>
-          <span className="text-xs font-medium tracking-wide text-muted-foreground">
-            Loading PeakStream…
-          </span>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <>
@@ -126,7 +108,10 @@ function HomepageContent({
         <Toaster position="top-right" richColors />
         <Header />
         <main id="main-content">
-          <div className="h-[calc(100svh-9rem)] min-h-130 md:h-svh md:max-h-270" aria-hidden="true" />
+          <div
+            className="h-[calc(100svh-9rem)] min-h-130 md:h-svh md:max-h-270"
+            aria-hidden="true"
+          />
           <div className="relative z-10 pb-10">
             <RailSkeleton />
             <RailSkeleton />
@@ -216,17 +201,19 @@ function HomepageContent({
 
             <AnimeRow onPlay={handlePlay} />
 
-            {categories.filter((cat) => cat.id !== "new").map((cat) => (
-              <ContentRow
-                key={cat.id}
-                title={CATEGORY_TITLES[cat.id] ?? cat.title}
-                content={cat.content}
-                onPlay={handlePlay}
-                viewAllHref={
-                  cat.id === "movies" ? "/movies" : cat.id === "tvshows" ? "/tv-shows" : undefined
-                }
-              />
-            ))}
+            {categories
+              .filter((cat) => cat.id !== "new")
+              .map((cat) => (
+                <ContentRow
+                  key={cat.id}
+                  title={CATEGORY_TITLES[cat.id] ?? cat.title}
+                  content={cat.content}
+                  onPlay={handlePlay}
+                  viewAllHref={
+                    cat.id === "movies" ? "/movies" : cat.id === "tvshows" ? "/tv-shows" : undefined
+                  }
+                />
+              ))}
           </div>
         )}
       </main>

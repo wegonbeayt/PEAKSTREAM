@@ -99,6 +99,7 @@ function toCard(detail: TMDBFullDetail): TMDBContentCard {
     title: detail.title,
     year: detail.year,
     posterUrl: detail.posterUrl,
+    backdropUrl: detail.backdropUrl.replace("/original/", "/w780/") || undefined,
     voteAverage: detail.voteAverage,
     genre: detail.genre,
     isNew: false

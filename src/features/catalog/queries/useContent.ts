@@ -333,7 +333,8 @@ export function useNewReleases() {
   ).value;
 }
 
-export function useCuratedPicks() {
+/** Loads the picks once `enabled`. Anime picks are only loaded when asked for. */
+export function useCuratedPicks({ enabled = true, anime = true } = {}) {
   const [picks, setPicks] = useState<{
     movies: ContentCard[];
     tv: ContentCard[];
@@ -341,11 +342,12 @@ export function useCuratedPicks() {
     isLoading: boolean;
   }>({ movies: [], tv: [], anime: [], isLoading: true });
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     const groups = [
       ["movies", sortOwnerPicksByRank(ownersPicksData.movies as OwnerPickItem[]), "movie"],
       ["tv", sortOwnerPicksByRank(ownersPicksData.tv as OwnerPickItem[]), "tv"],
-      ["anime", sortOwnerPicksByRank(ownersPicksData.anime as OwnerPickItem[]), "tv"]
+      ["anime", anime ? sortOwnerPicksByRank(ownersPicksData.anime as OwnerPickItem[]) : [], "tv"]
     ] as const;
     void Promise.all(
       groups.map(async ([group, items, type]) => {
@@ -380,7 +382,7 @@ export function useCuratedPicks() {
         if (!controller.signal.aborted) setPicks((current) => ({ ...current, isLoading: false }));
       });
     return () => controller.abort();
-  }, []);
+  }, [anime, enabled]);
   return picks;
 }
 
