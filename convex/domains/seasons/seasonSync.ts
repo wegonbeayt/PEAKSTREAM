@@ -69,20 +69,20 @@ export const syncAnimeSeasonPlaybackMeta = action({
     if (!tmdbId || !Number.isInteger(args.seasonNumber)) return null;
     if (args.seasonNumber < 0 || args.seasonNumber > 200) return null;
 
+    const identity = await ctx.auth.getUserIdentity();
+    const claimed: boolean = await ctx.runMutation(
+      internal.domains.seasons.seasons.claimSeasonSync,
+      { ...args, viewer: identity?.subject ?? null }
+    );
+    if (!claimed) return null;
+
     // Look the title up instead of accepting it, so a caller cannot store a wrong match.
     const tmdb = createTMDBClient();
     const payload = await tmdb.canonicalSeason(tmdbId, args.seasonNumber);
     if (!payload) return null;
     const title = (await tmdb.cardDetail(tmdbId, "tv"))?.title;
     if (!title) return null;
-
-    const claimed: boolean = await ctx.runMutation(
-      internal.domains.seasons.seasons.claimSeasonSync,
-      args
-    );
-    if (!claimed) return null;
-
-    await ctx.runMutation(internal.domains.seasons.seasons.deleteAnimeSeasonMeta, args);
+    await ctx.runMutation(internal.domains.seasons.seasons.startSeasonCooldown, args);
 
     console.info("[Anime season sync] TMDB season", {
       tmdbId,

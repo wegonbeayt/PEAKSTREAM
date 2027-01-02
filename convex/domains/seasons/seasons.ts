@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery, query } from "../../_generated/server";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
+import { isSeasonFresh, spendSyncAllowance } from "../../lib/seasonSyncLimits";
 
 const CURRENT_ANIME_MAPPING_VERSION = 12;
 
@@ -47,30 +48,55 @@ export const claimAniListMappingClear = internalMutation({
   }
 });
 
-const SEASON_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
+const SEASON_SYNC = "sync-anime-season";
+const SEASON_SYNC_ALLOWANCE = "sync-anime-season-allowance";
 
-/** Guests can start a season sync, so each season may only be synced once per cooldown. */
+function findUsage(ctx: QueryCtx, identity: string, action: string) {
+  return ctx.db
+    .query("maintenanceRateLimits")
+    .withIndex("by_identity_action", (q) => q.eq("identity", identity).eq("action", action))
+    .first();
+}
+
+/** Decides whether a season sync may run. Call it before doing any work for the caller. */
 export const claimSeasonSync = internalMutation({
-  args: { contentId: v.string(), seasonNumber: v.number() },
-  handler: async (ctx, { contentId, seasonNumber }) => {
+  args: {
+    contentId: v.string(),
+    seasonNumber: v.number(),
+    viewer: v.union(v.string(), v.null())
+  },
+  handler: async (ctx, { contentId, seasonNumber, viewer }) => {
     const now = Date.now();
-    const identity = `${contentId}:${seasonNumber}`;
-    const lastSync = await ctx.db
-      .query("maintenanceRateLimits")
-      .withIndex("by_identity_action", (q) =>
-        q.eq("identity", identity).eq("action", "sync-anime-season")
-      )
-      .first();
-    if (lastSync && now - lastSync.lastUsedAt < SEASON_SYNC_COOLDOWN_MS) return false;
-    if (lastSync) await ctx.db.patch(lastSync._id, { lastUsedAt: now });
+    const lastSync = await findUsage(ctx, `${contentId}:${seasonNumber}`, SEASON_SYNC);
+    if (isSeasonFresh(lastSync, now)) return false;
+
+    const identity = viewer ?? "guests";
+    const usage = await findUsage(ctx, identity, SEASON_SYNC_ALLOWANCE);
+    const next = spendSyncAllowance(usage, viewer === null, now);
+    if (!next) return false;
+    if (usage) await ctx.db.patch(usage._id, next);
     else {
       await ctx.db.insert("maintenanceRateLimits", {
         identity,
-        action: "sync-anime-season",
-        lastUsedAt: now
+        action: SEASON_SYNC_ALLOWANCE,
+        ...next
       });
     }
     return true;
+  }
+});
+
+/** Starts the cooldown. Only call it for a season TMDB knows, so made-up ones store nothing. */
+export const startSeasonCooldown = internalMutation({
+  args: { contentId: v.string(), seasonNumber: v.number() },
+  handler: async (ctx, { contentId, seasonNumber }) => {
+    const identity = `${contentId}:${seasonNumber}`;
+    const lastSync = await findUsage(ctx, identity, SEASON_SYNC);
+    const lastUsedAt = Date.now();
+    if (lastSync) await ctx.db.patch(lastSync._id, { lastUsedAt });
+    else {
+      await ctx.db.insert("maintenanceRateLimits", { identity, action: SEASON_SYNC, lastUsedAt });
+    }
   }
 });
 
@@ -377,73 +403,6 @@ export const upsertAnimeSeasonMeta = internalMutation({
         await ctx.db.patch(bookmarkContent._id, { animeIds });
       }
     }
-  }
-});
-
-export const deleteAnimeSeasonMeta = internalMutation({
-  args: {
-    contentId: v.string(),
-    seasonNumber: v.number()
-  },
-  handler: async (ctx, { contentId, seasonNumber }) => {
-    const seasonRows = await ctx.db
-      .query("seasonEpisodes")
-      .withIndex("by_content_season", (q) =>
-        q.eq("contentId", contentId).eq("seasonNumber", seasonNumber)
-      )
-      .collect();
-    const mappingRows = await ctx.db
-      .query("seasonEpisodeMappings")
-      .withIndex("by_content_season", (q: any) =>
-        q.eq("contentId", contentId).eq("seasonNumber", seasonNumber)
-      )
-      .collect();
-    const metaRows = await ctx.db
-      .query("seasonPlaybackMeta")
-      .withIndex("by_content_season", (q) =>
-        q.eq("contentId", contentId).eq("seasonNumber", seasonNumber)
-      )
-      .collect();
-
-    for (const row of [...seasonRows, ...mappingRows, ...metaRows]) {
-      await ctx.db.delete(row._id);
-    }
-
-    return {
-      seasonRows: seasonRows.length,
-      mappingRows: mappingRows.length,
-      metaRows: metaRows.length
-    };
-  }
-});
-
-export const deleteAllAnimeSeasonMeta = internalMutation({
-  args: {
-    contentId: v.string()
-  },
-  handler: async (ctx, { contentId }) => {
-    const seasonRows = await ctx.db
-      .query("seasonEpisodes")
-      .withIndex("by_content_season", (q) => q.eq("contentId", contentId))
-      .collect();
-    const mappingRows = await ctx.db
-      .query("seasonEpisodeMappings")
-      .withIndex("by_content_season", (q: any) => q.eq("contentId", contentId))
-      .collect();
-    const metaRows = await ctx.db
-      .query("seasonPlaybackMeta")
-      .withIndex("by_content_season", (q) => q.eq("contentId", contentId))
-      .collect();
-
-    for (const row of [...seasonRows, ...mappingRows, ...metaRows]) {
-      await ctx.db.delete(row._id);
-    }
-
-    return {
-      seasonRows: seasonRows.length,
-      mappingRows: mappingRows.length,
-      metaRows: metaRows.length
-    };
   }
 });
 

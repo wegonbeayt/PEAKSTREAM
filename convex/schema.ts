@@ -106,7 +106,8 @@ export default defineSchema({
   maintenanceRateLimits: defineTable({
     identity: v.string(),
     action: v.string(),
-    lastUsedAt: v.number()
+    lastUsedAt: v.number(),
+    count: v.optional(v.number())
   }).index("by_identity_action", ["identity", "action"]),
 
   animeAccounts: defineTable({
