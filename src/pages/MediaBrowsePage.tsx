@@ -646,7 +646,7 @@ function AnimeMediaBrowsePage() {
                   className="min-h-9 rounded-lg px-3"
                   onClick={() => {
                     const nextGenres =
-                      value === "jikan" || value === "miruro"
+                      value === "jikan"
                         ? JIKAN_ANIME_GENRES
                         : value === "kitsu"
                           ? KITSU_ANIME_GENRES
