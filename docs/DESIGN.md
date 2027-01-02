@@ -70,6 +70,7 @@ Archivo is self-hosted from `public/fonts/` and used for everything except the w
 - `RatingBadges`: TMDB, IMDb, Metacritic, and Rotten Tomatoes scores in the detail view. Logos live in `public/ratings/`.
 - `BackdropMedia`: full-bleed artwork with an optional ambient trailer. `TrailerVideo` plays the official YouTube trailer without visible player buttons. Its sound is on; when the browser refuses that, it turns on at the first click or key press. The artwork stays until YouTube's pause icon is gone, and the video is scaled so the black bars of cinema trailers fall outside the area. Keep the play button beside the title, not over the trailer.
 - `ContentModal`: detail window layered over the dimmed page, with Episodes, Cast, Extras, and You may like as stacked sections.
+- `SearchPanel`: the search field and its dropdown, in frosted glass so the page shows through blurred. It is a see-through `--popover` with a white top edge. Put the blur and the fade on the same element, because a fading parent turns the blur off.
 - `Footer`: the wordmark and contact email under every page except the player and the sign-in screens.
 - `.play-control` is the white play button. `.round-control` is the dark outlined control used over artwork.
 - `.media-surface` is the faint bordered panel for settings, tools, and messages.
