@@ -47,6 +47,33 @@ export const claimAniListMappingClear = internalMutation({
   }
 });
 
+const SEASON_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
+
+/** Guests can start a season sync, so each season may only be synced once per cooldown. */
+export const claimSeasonSync = internalMutation({
+  args: { contentId: v.string(), seasonNumber: v.number() },
+  handler: async (ctx, { contentId, seasonNumber }) => {
+    const now = Date.now();
+    const identity = `${contentId}:${seasonNumber}`;
+    const lastSync = await ctx.db
+      .query("maintenanceRateLimits")
+      .withIndex("by_identity_action", (q) =>
+        q.eq("identity", identity).eq("action", "sync-anime-season")
+      )
+      .first();
+    if (lastSync && now - lastSync.lastUsedAt < SEASON_SYNC_COOLDOWN_MS) return false;
+    if (lastSync) await ctx.db.patch(lastSync._id, { lastUsedAt: now });
+    else {
+      await ctx.db.insert("maintenanceRateLimits", {
+        identity,
+        action: "sync-anime-season",
+        lastUsedAt: now
+      });
+    }
+    return true;
+  }
+});
+
 export const clearAniListMappingsBatch = internalMutation({
   args: {
     contentId: v.string(),

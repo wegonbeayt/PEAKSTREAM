@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { toImageWire } from "@content/contentMetadata";
 import type { Id } from "../../_generated/dataModel";
 import { viewerMutation } from "../../lib/auth";
+import { requireMaxLength, requireMediaFields } from "../../lib/limits";
 import { isCompleted, progressPercent } from "../history/mediaStateModel";
 
 const MIN_PROGRESS_DELTA = 5;
@@ -81,6 +82,8 @@ function hasMeaningfulChange(
 export const saveWatchProgress = viewerMutation({
   args: saveProgressArgs,
   handler: async (ctx, args): Promise<Id<"mediaState"> | null> => {
+    requireMediaFields(args);
+    requireMaxLength("Source", args.source, 200);
     const now = Date.now();
     const progress = clampProgress(args.progress);
     const completed = args.completed || progress >= 95;

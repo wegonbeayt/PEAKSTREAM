@@ -2,6 +2,7 @@ import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
 import { getOneFrom, getOrThrow } from "convex-helpers/server/relationships";
 import { viewerMutation, viewerQuery } from "../../lib/auth";
+import { requireMaxLength, requireMediaFields } from "../../lib/limits";
 import { type MutationCtx, type QueryCtx } from "../../_generated/server";
 import {
   fromImageWire,
@@ -13,8 +14,24 @@ import {
 const folderNameValidator = v.string();
 const MAX_SCAN_ROWS = 300;
 
+type AnimeId = { number: number; anilistId?: string; malId?: number };
+
 function normalizeFolderName(raw: string) {
+  requireMaxLength("Folder name", raw, 200);
   return raw.trim().replace(/\s+/g, " ");
+}
+
+/**
+ * `bookmarkContent` is shared by everyone who saved a title, so a viewer may add
+ * missing entries but never change the ones already there.
+ */
+function addMissingAnimeIds(existing: AnimeId[] | undefined, incoming: AnimeId[]) {
+  if (incoming.length > 200) throw new Error("Too many anime IDs");
+  for (const item of incoming) requireMaxLength("AniList ID", item.anilistId, 20);
+  const known = new Set(existing?.map((item) => item.number));
+  const added = incoming.filter((item) => !known.has(item.number));
+  if (added.length === 0) return undefined;
+  return [...(existing ?? []), ...added].sort((a, b) => a.number - b.number);
 }
 
 function toStoredFolder(selector: string | null) {
@@ -449,6 +466,8 @@ export const toggleBookmarkEntry = viewerMutation({
     inBookmark: v.boolean()
   },
   handler: async (ctx, args) => {
+    requireMediaFields(args);
+    requireMaxLength("Status", args.status?.value, 50);
     const alreadyIn = Boolean(await locateEntry(ctx, ctx.viewerId, args.contentId));
 
     if (!args.inBookmark) {
@@ -467,28 +486,20 @@ export const toggleBookmarkEntry = viewerMutation({
 
     const wirePoster = toImageWire(args.posterUrl);
     const content = await locateContent(ctx, args.contentId);
-    const animeIds = args.animeIds;
-    animeIds.sort((a, b) => a.number - b.number);
+    const animeIds = addMissingAnimeIds(content?.animeIds, args.animeIds);
     if (!content) {
       await ctx.db.insert("bookmarkContent", {
         contentId: args.contentId,
         title: args.title,
         posterUrl: wirePoster,
         isAnime: args.isAnime,
-        animeIds
+        animeIds: animeIds ?? []
       });
-    } else {
-      const patch: {
-        title?: string;
-        posterUrl?: string;
-        isAnime?: boolean;
-        animeIds?: Array<{ number: number; anilistId?: string; malId?: number }>;
-      } = {};
-      if (content.title !== args.title) patch.title = args.title;
-      if (content.posterUrl !== wirePoster) patch.posterUrl = wirePoster;
-      if (args.isAnime && !content.isAnime) patch.isAnime = true;
-      if (animeIds.length > 0) patch.animeIds = animeIds;
-      if (Object.keys(patch).length > 0) await ctx.db.patch(content._id, patch);
+    } else if (animeIds || (args.isAnime && !content.isAnime)) {
+      await ctx.db.patch(content._id, {
+        ...(animeIds ? { animeIds } : {}),
+        ...(args.isAnime ? { isAnime: true } : {})
+      });
     }
     await ctx.db.insert("bookmark", {
       clerkUserId: ctx.viewerId,
@@ -517,13 +528,12 @@ export const setBookmarkAnimeIds = viewerMutation({
     if (!entry) return;
     const content = await locateContent(ctx, args.contentId);
     if (!content) return;
-    const patch: {
-      animeIds?: Array<{ number: number; anilistId?: string; malId?: number }>;
-      isAnime?: boolean;
-    } = {};
-    patch.animeIds = args.animeIds;
-    if (args.isAnime) patch.isAnime = true;
-    if (Object.keys(patch).length > 0) await ctx.db.patch(content._id, patch);
+    const animeIds = addMissingAnimeIds(content.animeIds, args.animeIds);
+    if (!animeIds && (!args.isAnime || content.isAnime)) return;
+    await ctx.db.patch(content._id, {
+      ...(animeIds ? { animeIds } : {}),
+      ...(args.isAnime ? { isAnime: true } : {})
+    });
   }
 });
 
@@ -549,6 +559,7 @@ export const setBookmarkStatus = viewerMutation({
     )
   },
   handler: async (ctx, { contentId, status }) => {
+    requireMaxLength("Status", status?.value, 50);
     const entry = await locateEntry(ctx, ctx.viewerId, contentId);
     if (!entry) throw new Error("Bookmark item not found");
     if (

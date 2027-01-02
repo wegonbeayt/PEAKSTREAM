@@ -348,8 +348,6 @@ export function VideoPlayer({ content, initialSeason, initialEpisode }: VideoPla
     animeSeasonSyncingRef.current.add(animeSeasonKey);
     void syncAnimeSeasonPlaybackMeta({
       contentId: content._id,
-      tmdbId: content.tmdbId,
-      title: content.title,
       seasonNumber: tvTarget.season
     })
       .then((result) => {
@@ -378,7 +376,6 @@ export function VideoPlayer({ content, initialSeason, initialEpisode }: VideoPla
     animeSeasonKey,
     content._id,
     content.tmdbId,
-    content.title,
     hasCurrentAnimeEpisodeMapping,
     hasPendingInitialTvTarget,
     syncAnimeSeasonPlaybackMeta,

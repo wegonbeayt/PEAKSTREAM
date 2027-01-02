@@ -17,6 +17,7 @@ import type * as domains_progress_watchProgress from "../domains/progress/watchP
 import type * as domains_seasons_seasonSync from "../domains/seasons/seasonSync.js";
 import type * as domains_seasons_seasons from "../domains/seasons/seasons.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_limits from "../lib/limits.js";
 
 import type {
   ApiFromModules,
@@ -34,6 +35,7 @@ declare const fullApi: ApiFromModules<{
   "domains/seasons/seasonSync": typeof domains_seasons_seasonSync;
   "domains/seasons/seasons": typeof domains_seasons_seasons;
   "lib/auth": typeof lib_auth;
+  "lib/limits": typeof lib_limits;
 }>;
 
 /**

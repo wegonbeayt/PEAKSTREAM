@@ -9,6 +9,7 @@ import {
   resolveAniListId as resolveSeasonAniListId
 } from "@fishy/providers/anime/anilist";
 import { createTMDBClient } from "@fishy/providers/metadata/tmdb";
+import { parseSeriesId } from "../../lib/limits";
 
 type SeasonPlaybackMetaResult = {
   seasonNumber: number;
@@ -62,24 +63,30 @@ function isAniListError(error: unknown): error is Error {
 }
 
 export const syncAnimeSeasonPlaybackMeta = action({
-  args: {
-    contentId: v.string(),
-    tmdbId: v.string(),
-    title: v.string(),
-    seasonNumber: v.number()
-  },
+  args: { contentId: v.string(), seasonNumber: v.number() },
   handler: async (ctx, args): Promise<SeasonPlaybackMetaSyncResult> => {
-    await ctx.runMutation(internal.domains.seasons.seasons.deleteAnimeSeasonMeta, {
-      contentId: args.contentId,
-      seasonNumber: args.seasonNumber
-    });
+    const tmdbId = parseSeriesId(args.contentId);
+    if (!tmdbId || !Number.isInteger(args.seasonNumber)) return null;
+    if (args.seasonNumber < 0 || args.seasonNumber > 200) return null;
 
-    const payload = await createTMDBClient().canonicalSeason(args.tmdbId, args.seasonNumber);
+    // Look the title up instead of accepting it, so a caller cannot store a wrong match.
+    const tmdb = createTMDBClient();
+    const payload = await tmdb.canonicalSeason(tmdbId, args.seasonNumber);
     if (!payload) return null;
+    const title = (await tmdb.cardDetail(tmdbId, "tv"))?.title;
+    if (!title) return null;
+
+    const claimed: boolean = await ctx.runMutation(
+      internal.domains.seasons.seasons.claimSeasonSync,
+      args
+    );
+    if (!claimed) return null;
+
+    await ctx.runMutation(internal.domains.seasons.seasons.deleteAnimeSeasonMeta, args);
 
     console.info("[Anime season sync] TMDB season", {
-      tmdbId: args.tmdbId,
-      title: args.title,
+      tmdbId,
+      title,
       requestedSeason: args.seasonNumber,
       canonicalSeason: payload.seasonNumber,
       aniListEpisodeOffset: payload.episodeOffset,
@@ -106,14 +113,14 @@ export const syncAnimeSeasonPlaybackMeta = action({
       const mainId =
         storedMain?.anilistId ??
         (await resolveSeasonAniListId({
-          title: args.title,
+          title,
           mediaType: "tv",
           season: 1
         }));
       const storedSeason = storedIds.find((item) => item.number === payload.seasonNumber);
       const relatedSeason = mainId
         ? await getAniListSeasonFromRelations(mainId, {
-            title: args.title,
+            title,
             mediaType: "tv",
             season: payload.seasonNumber,
             seasonTitle: payload.name,
@@ -124,7 +131,7 @@ export const syncAnimeSeasonPlaybackMeta = action({
       anilistId = relatedSeason ? String(relatedSeason.id) : null;
       malId = relatedSeason?.idMal ?? storedSeason?.malId;
       console.info("[Anime season sync] AniList season match", {
-        title: args.title,
+        title,
         season: payload.seasonNumber,
         seasonTitle: payload.name,
         anilistId
@@ -135,7 +142,7 @@ export const syncAnimeSeasonPlaybackMeta = action({
       }
       mappings = await buildAniListEpisodeMappings({
         anilistId,
-        title: args.title,
+        title,
         season: payload.seasonNumber,
         seasonTitle: payload.name,
         year: payload.year,
@@ -160,7 +167,7 @@ export const syncAnimeSeasonPlaybackMeta = action({
 
     await ctx.runMutation(internal.domains.seasons.seasons.upsertAnimeSeasonMeta, {
       contentId: args.contentId,
-      tmdbId: args.tmdbId,
+      tmdbId,
       seasonNumber: payload.seasonNumber,
       name: payload.name,
       overview: payload.overview ?? undefined,
