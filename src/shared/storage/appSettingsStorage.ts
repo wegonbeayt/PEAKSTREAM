@@ -82,7 +82,6 @@ export function parseAppSettings(value: unknown): AppSettings {
       value.showFillerEpisodes,
       DEFAULT_APP_SETTINGS.showFillerEpisodes
     ),
-    devMode: chooseBoolean(value.devMode, DEFAULT_APP_SETTINGS.devMode),
     autoplayVideo: chooseBoolean(value.autoplayVideo, DEFAULT_APP_SETTINGS.autoplayVideo),
     autoplayNextEpisode: chooseBoolean(
       value.autoplayNextEpisode,
@@ -101,10 +100,6 @@ export function parseAppSettings(value: unknown): AppSettings {
       value.contentLanguage,
       CONTENT_LANGUAGES,
       DEFAULT_APP_SETTINGS.contentLanguage
-    ),
-    autoSyncAnimeProgress: chooseBoolean(
-      value.autoSyncAnimeProgress,
-      DEFAULT_APP_SETTINGS.autoSyncAnimeProgress
     )
   };
 }

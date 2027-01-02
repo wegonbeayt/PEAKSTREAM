@@ -6,10 +6,10 @@ PeakStream is a free, open-source streaming hub for movies, TV shows, and anime.
 
 - Discovery stays quick: home, browse, search, curated picks, and recommendations show poster-led content.
 - Playback stays direct: a title opens a provider source with movie or episode context preserved.
-- Personal state follows the viewer: bookmark folders, watch statuses, and optional target seasons, watch history, progress, and playback preferences work for signed-in users. Anime progress can also sync with linked AniList and MyAnimeList accounts.
+- Personal state stays with the viewer: bookmark folders, watch statuses, optional target seasons, watch history, progress, and playback preferences are kept in the browser. There are no accounts, and a backup file moves everything to another device.
 
 ## Scope
 
-The app owns content presentation, provider selection, playback navigation, and viewer state. It can reconcile matching anime progress with linked tracking services. External metadata providers, streaming providers, Clerk, and Convex remain outside the app's ownership.
+The app owns content presentation, provider selection, playback navigation, and viewer state. External metadata providers and streaming providers remain outside the app's ownership.
 
 When a change affects product behaviour, update this file only when the promise or scope changes. Use the code and `package.json` for current implementation details.

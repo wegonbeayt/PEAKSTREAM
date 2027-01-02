@@ -1,71 +1,38 @@
+import { useCallback, useEffect, useState } from "react";
 import { getLocalStorageItem, setLocalStorageItem } from "@/shared/storage/browserStorage";
-
-import { useCallback, useEffect, useMemo, useState } from "react";
 
 export type RecommendationFolderScope = {
   folder: string | null;
 };
 
-const DEFAULT_SCOPE: RecommendationFolderScope = { folder: null };
-const scopeKey = (userId: string) => `fishystream:catalog:recommendation-folder-scope:${userId}`;
+const SCOPE_KEY = "fishystream:catalog:recommendation-folder-scope:guest";
 const SCOPE_CHANGED_EVENT = "fishystream:recommendation-folder-scope-changed";
 
-function normalizeScope(value: unknown): RecommendationFolderScope {
-  if (!value || typeof value !== "object") return DEFAULT_SCOPE;
-  const candidate = value as Partial<RecommendationFolderScope>;
-  return {
-    folder:
-      typeof candidate.folder === "string" && candidate.folder.trim()
-        ? candidate.folder.trim()
-        : null
-  };
-}
-
-export function getRecommendationFolderScope(userId = "guest"): RecommendationFolderScope {
+function readScope(): RecommendationFolderScope {
   try {
-    return normalizeScope(JSON.parse(getLocalStorageItem(scopeKey(userId)) ?? "null"));
+    const value: unknown = JSON.parse(getLocalStorageItem(SCOPE_KEY) ?? "null");
+    const folder =
+      typeof value === "object" && value !== null && "folder" in value ? value.folder : null;
+    return { folder: typeof folder === "string" && folder.trim() ? folder.trim() : null };
   } catch {
-    return DEFAULT_SCOPE;
+    return { folder: null };
   }
 }
 
-export function setRecommendationFolderScope(userId: string, scope: RecommendationFolderScope) {
-  const normalized = normalizeScope(scope);
-  try {
-    setLocalStorageItem(scopeKey(userId), JSON.stringify(normalized));
-    window.dispatchEvent(
-      new CustomEvent(SCOPE_CHANGED_EVENT, { detail: { userId, scope: normalized } })
-    );
-  } catch {}
-}
-
-export function useRecommendationFolderScope(userId = "guest") {
-  const [scopeState, setScopeState] = useState<RecommendationFolderScope | null>(null);
-
-  const scope = useMemo(() => {
-    return scopeState ?? getRecommendationFolderScope(userId);
-  }, [scopeState, userId]);
+/** The Watchlist folder that recommendations are based on, or null for the whole list. */
+export function useRecommendationFolderScope() {
+  const [scope, setScopeState] = useState(readScope);
 
   useEffect(() => {
-    setScopeState(null);
+    const refresh = () => setScopeState(readScope());
+    window.addEventListener(SCOPE_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(SCOPE_CHANGED_EVENT, refresh);
+  }, []);
 
-    const onScopeChanged = (event: Event) => {
-      const detail = (event as CustomEvent<{ userId?: string; scope?: RecommendationFolderScope }>)
-        .detail;
-      if (detail?.userId === userId && detail.scope) setScopeState(normalizeScope(detail.scope));
-    };
-    window.addEventListener(SCOPE_CHANGED_EVENT, onScopeChanged);
-    return () => window.removeEventListener(SCOPE_CHANGED_EVENT, onScopeChanged);
-  }, [userId]);
+  const setScope = useCallback((next: RecommendationFolderScope) => {
+    setLocalStorageItem(SCOPE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event(SCOPE_CHANGED_EVENT));
+  }, []);
 
-  const saveScope = useCallback(
-    (nextScope: RecommendationFolderScope) => {
-      const normalized = normalizeScope(nextScope);
-      setScopeState(normalized);
-      setRecommendationFolderScope(userId, normalized);
-    },
-    [userId]
-  );
-
-  return useMemo(() => ({ scope, setScope: saveScope }), [scope, saveScope]);
+  return { scope, setScope };
 }

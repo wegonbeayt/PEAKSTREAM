@@ -1,9 +1,9 @@
 import { useLocation } from "react-router-dom";
 
 const CONTACT_EMAIL = "peakstream.app@gmail.com";
-const FULL_SCREEN_PATHS = /^\/(watch|sign-in|sign-up)(\/|$)/;
+const FULL_SCREEN_PATHS = /^\/watch(\/|$)/;
 
-/** Contact line under every page except the player and the sign-in screens. */
+/** Contact line under every page except the player. */
 export function Footer() {
   const { pathname } = useLocation();
   if (FULL_SCREEN_PATHS.test(pathname)) return null;

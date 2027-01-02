@@ -424,11 +424,6 @@
     box-shadow: 0 0 0 0.3rem color-mix(in oklab, var(--color-primary) 28%, transparent);
   }
 
-  .auth-canvas {
-    @apply relative min-h-dvh overflow-hidden bg-background px-4 py-8;
-    background: var(--color-background);
-  }
-
   .surface {
     @apply rounded-lg bg-card/92 shadow-sm;
   }
@@ -562,21 +557,16 @@
     @apply text-rose-300;
   }
 
-  .auth-canvas [class~="text-white"],
   .library-page [class~="text-white"] {
     color: var(--color-foreground);
   }
 
-  .auth-canvas [class~="text-white/70"],
-  .auth-canvas [class~="text-white/65"],
-  .auth-canvas [class~="text-white/45"],
   .library-page [class~="text-white/70"],
   .library-page [class~="text-white/60"],
   .library-page [class~="text-white/58"] {
     color: var(--color-muted-foreground);
   }
 
-  .auth-canvas [class~="bg-black/20"],
   .library-page [class~="bg-white/4"],
   .library-page [class~="bg-white/5"],
   .library-page [class~="bg-white/6"],
@@ -584,7 +574,6 @@
     background-color: color-mix(in oklab, var(--color-muted) 55%, transparent);
   }
 
-  .auth-canvas [class~="border-white/10"],
   .library-page [class~="border-white/6"],
   .library-page [class~="border-white/10"],
   .library-page [class~="border-white/12"] {

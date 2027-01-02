@@ -7,6 +7,7 @@ import {
 import type { AnimeReleaseScheduleEntry } from "@fishy/providers/anime";
 import {
   getLocalStorageItem,
+  listLocalStorageKeys,
   removeLocalStorageItemsByPrefix,
   setLocalStorageItem
 } from "./browserStorage";
@@ -80,9 +81,7 @@ function isStoredProgress(value: unknown): value is StoredProgress {
     (value.snapshot === undefined || isLocalContentSnapshot(value.snapshot)) &&
     typeof value.clientUpdatedAt === "number" &&
     typeof value.contentId === "string" &&
-    parseContentId(value.contentId) !== null &&
-    typeof value.dirty === "boolean" &&
-    (value.syncedClientUpdatedAt === undefined || typeof value.syncedClientUpdatedAt === "number")
+    parseContentId(value.contentId) !== null
   );
 }
 
@@ -103,9 +102,10 @@ function writeJson(key: string, value: unknown): void {
 }
 
 // --- Bookmark ---
+// These names predate the removal of accounts. Changing them would lose saved titles.
 const GUEST_BOOKMARK_IDS_KEY = "fishystream:library:guest-bookmark-ids";
 const GUEST_BOOKMARK_SNAPSHOTS_KEY = "fishystream:library:guest-bookmark-snapshots";
-const BOOKMARK_CACHE_PREFIX = "fishystream:library:bookmark-cache:";
+const ACCOUNT_BOOKMARKS_PREFIX = "fishystream:library:bookmark-cache:";
 const RELEASE_CACHE_KEY = "fishystream:library:release-cache";
 const OBSOLETE_RELEASE_CACHE_PREFIXES = [
   "fishystream:library:anime-release-cache",
@@ -271,11 +271,6 @@ export function setCachedTvRelease(
   writeJson(RELEASE_CACHE_KEY, { ...cache, tv });
 }
 
-export type BookmarkCache = {
-  ids: ContentId[];
-  snapshots: Record<string, LocalContentSnapshot>;
-};
-
 export function getBookmarkIds(): ContentId[] {
   const value = readJson(GUEST_BOOKMARK_IDS_KEY);
   return Array.isArray(value) ? value.filter(isContentId) : [];
@@ -299,27 +294,20 @@ export function setBookmarkSnapshots(snapshots: Record<string, LocalContentSnaps
   writeJson(GUEST_BOOKMARK_SNAPSHOTS_KEY, snapshots);
 }
 
-function getBookmarkCacheKey(userId: string) {
-  return `${BOOKMARK_CACHE_PREFIX}${userId}`;
-}
-
-export function getBookmarkCache(userId: string): BookmarkCache {
-  const value = readJson(getBookmarkCacheKey(userId));
-  if (!isRecord(value) || !Array.isArray(value.ids) || !isRecord(value.snapshots)) {
-    return { ids: [], snapshots: {} };
+/** Moves titles that this browser kept for a signed-in viewer into the library. */
+export function adoptAccountLibrary() {
+  for (const key of listLocalStorageKeys(ACCOUNT_BOOKMARKS_PREFIX)) {
+    const value = readJson(key);
+    if (isRecord(value) && Array.isArray(value.ids)) {
+      const snapshots = isRecord(value.snapshots) ? value.snapshots : {};
+      const known = Object.entries(snapshots).filter(
+        (entry): entry is [string, LocalContentSnapshot] => isLocalContentSnapshot(entry[1])
+      );
+      setBookmarkSnapshots({ ...Object.fromEntries(known), ...getBookmarkSnapshots() });
+      setBookmarkIds([...new Set([...value.ids.filter(isContentId), ...getBookmarkIds()])]);
+    }
+    removeLocalStorageItemsByPrefix([key]);
   }
-  return {
-    ids: value.ids.filter(isContentId),
-    snapshots: Object.fromEntries(
-      Object.entries(value.snapshots).filter((entry): entry is [string, LocalContentSnapshot] =>
-        isLocalContentSnapshot(entry[1])
-      )
-    )
-  };
-}
-
-export function setBookmarkCache(userId: string, cache: BookmarkCache) {
-  writeJson(getBookmarkCacheKey(userId), cache);
 }
 
 // --- Watch Progress ---
@@ -340,8 +328,6 @@ export interface ProgressState {
 
 export interface StoredProgress extends ProgressState {
   contentId: string;
-  dirty: boolean;
-  syncedClientUpdatedAt?: number;
 }
 
 export type ProgressStore = {
@@ -399,17 +385,17 @@ export function removeWatchProgressEntry(contentId: string) {
 }
 
 // --- Custom Folders ---
-const customFoldersKey = (userId: string) => `fishystream:library:custom-folders:${userId}`;
+const CUSTOM_FOLDERS_KEY = "fishystream:library:custom-folders:guest";
 
-export function getCustomFolders(userId: string = "guest"): string[] {
-  const value = readJson(customFoldersKey(userId));
+export function getCustomFolders(): string[] {
+  const value = readJson(CUSTOM_FOLDERS_KEY);
   return Array.isArray(value)
     ? value.filter((folder): folder is string => typeof folder === "string")
     : [];
 }
 
-export function setCustomFolders(userId: string = "guest", folders: string[]) {
-  writeJson(customFoldersKey(userId), folders);
+export function setCustomFolders(folders: string[]) {
+  writeJson(CUSTOM_FOLDERS_KEY, folders);
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("fishystream:bookmark-folders-changed"));
   }

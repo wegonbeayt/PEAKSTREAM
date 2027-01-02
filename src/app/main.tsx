@@ -1,18 +1,7 @@
 import { createRoot } from "react-dom/client";
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  type ComponentType,
-  type ReactNode
-} from "react";
+import { lazy, Suspense, useEffect, type ComponentType } from "react";
 import { isNativePlatform } from "@fishy/mobile";
-import { ClerkFailed, ClerkLoading, ClerkProvider, useAuth } from "@clerk/react";
 import { applyFishyTheme } from "@fishy/ui";
-import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
 import { App } from "./App";
@@ -20,7 +9,7 @@ import { GlobalBookmarkProvider } from "../features/library/useBookmark";
 import { WatchProgressProvider } from "../features/library/useWatchProgress";
 import { AppSettingsProvider } from "../features/settings/useAppSettings";
 import { trackPageView } from "../shared/analytics";
-import { ErrorBoundary, ErrorScreen } from "../ui/components/ErrorScreen";
+import { ErrorBoundary } from "../ui/components/ErrorScreen";
 import { Footer } from "../ui/components/Footer";
 import "../index.css";
 
@@ -71,14 +60,6 @@ const SettingsPage = lazyPage(
   () => import("../pages/SettingsPage"),
   (page) => page.SettingsPage
 );
-const SignInPage = lazyPage(
-  () => import("../pages/SignInPage"),
-  (page) => page.SignInPage
-);
-const SignUpPage = lazyPage(
-  () => import("../pages/SignUpPage"),
-  (page) => page.SignUpPage
-);
 const DmcaPage = lazyPage(
   () => import("../pages/DmcaPage"),
   (page) => page.DmcaPage
@@ -114,55 +95,11 @@ if ("serviceWorker" in navigator && import.meta.env.PROD) {
   });
 }
 
-const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY;
-if (!publishableKey) {
-  throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY in environment");
-}
-
-const convexUrl = import.meta.env.VITE_CONVEX_URL;
-if (!convexUrl) {
-  throw new Error("Missing VITE_CONVEX_URL in environment");
-}
-
-const convex = new ConvexReactClient(convexUrl);
-
 applyFishyTheme({
   mode: "dark",
   density:
     isNativeShell || window.matchMedia("(max-width: 768px)").matches ? "touch" : "comfortable"
 });
-
-function useStableConvexClerkAuth() {
-  const { isLoaded, isSignedIn, getToken } = useAuth();
-  const getTokenRef = useRef(getToken);
-
-  useEffect(() => {
-    getTokenRef.current = getToken;
-  }, [getToken]);
-
-  const fetchAccessToken = useCallback(
-    async ({ forceRefreshToken }: { forceRefreshToken: boolean }) => {
-      try {
-        return await getTokenRef.current({
-          template: "convex",
-          skipCache: forceRefreshToken
-        });
-      } catch {
-        return null;
-      }
-    },
-    []
-  );
-
-  return useMemo(
-    () => ({
-      isLoading: !isLoaded,
-      isAuthenticated: isSignedIn ?? false,
-      fetchAccessToken
-    }),
-    [fetchAccessToken, isLoaded, isSignedIn]
-  );
-}
 
 function AnalyticsRouteTracker() {
   const { pathname } = useLocation();
@@ -172,36 +109,6 @@ function AnalyticsRouteTracker() {
   }, [pathname]);
 
   return null;
-}
-
-/** Holds back pages that show or save personal data until the viewer is known. */
-function AccountPage({
-  children,
-  worksSignedOut = false
-}: {
-  children: ReactNode;
-  worksSignedOut?: boolean;
-}) {
-  const { isLoaded } = useAuth();
-  if (isLoaded) return children;
-
-  return (
-    <>
-      <ClerkLoading>
-        <LoadingScreen />
-      </ClerkLoading>
-      <ClerkFailed>
-        {worksSignedOut ? (
-          children
-        ) : (
-          <ErrorScreen
-            title="Your account could not load"
-            description="The sign-in service did not load. Check your connection or ad blocker, then reload."
-          />
-        )}
-      </ClerkFailed>
-    </>
-  );
 }
 
 function RoutedApp() {
@@ -224,53 +131,16 @@ function RoutedApp() {
                   : location
               }
             >
-              <Route path="/sign-in/*" element={<SignInPage />} />
-              <Route path="/sign-up/*" element={<SignUpPage />} />
-              <Route
-                path="/watch/:id"
-                element={
-                  <AccountPage worksSignedOut>
-                    <WatchPage />
-                  </AccountPage>
-                }
-              />
+              <Route path="/watch/:id" element={<WatchPage />} />
               <Route path="/movies" element={<MediaBrowsePage mode="movie" />} />
               <Route path="/tv-shows" element={<MediaBrowsePage mode="tv" />} />
               <Route path="/anime" element={<MediaBrowsePage mode="anime" />} />
               <Route path="/collections/:slug" element={<CollectionPage />} />
               <Route path="/best" element={<OwnersPicksPage />} />
-              <Route
-                path="/bookmark"
-                element={
-                  <AccountPage>
-                    <BookmarkPage />
-                  </AccountPage>
-                }
-              />
-              <Route
-                path="/releases"
-                element={
-                  <AccountPage>
-                    <ReleaseCalendarPage />
-                  </AccountPage>
-                }
-              />
-              <Route
-                path="/history"
-                element={
-                  <AccountPage>
-                    <WatchHistoryPage />
-                  </AccountPage>
-                }
-              />
-              <Route
-                path="/recommendations"
-                element={
-                  <AccountPage>
-                    <RecommendationsPage />
-                  </AccountPage>
-                }
-              />
+              <Route path="/bookmark" element={<BookmarkPage />} />
+              <Route path="/releases" element={<ReleaseCalendarPage />} />
+              <Route path="/history" element={<WatchHistoryPage />} />
+              <Route path="/recommendations" element={<RecommendationsPage />} />
               <Route path="/search" element={<SearchPage />} />
               <Route path="/discover" element={<App />} />
               <Route path="/dmca" element={<DmcaPage />} />
@@ -281,11 +151,9 @@ function RoutedApp() {
           </Suspense>
           <Footer />
           {location.pathname === "/settings" ? (
-            <AccountPage>
-              <Suspense fallback={null}>
-                <SettingsPage />
-              </Suspense>
-            </AccountPage>
+            <Suspense fallback={null}>
+              <SettingsPage />
+            </Suspense>
           ) : null}
         </WatchProgressProvider>
       </GlobalBookmarkProvider>
@@ -310,35 +178,15 @@ function LoadingScreen() {
   );
 }
 
-function AppShell() {
-  return (
-    <ConvexProviderWithAuth client={convex} useAuth={useStableConvexClerkAuth}>
-      <AppSettingsProvider>
-        <BrowserRouter>
-          <ErrorBoundary>
-            <RoutedApp />
-          </ErrorBoundary>
-        </BrowserRouter>
-      </AppSettingsProvider>
-    </ConvexProviderWithAuth>
-  );
-}
-
 createRoot(document.getElementById("root")!).render(
-  <ClerkProvider
-    publishableKey={publishableKey}
-    signInUrl="/sign-in"
-    signUpUrl="/sign-up"
-    afterSignOutUrl="/home"
-    appearance={{
-      variables: {
-        colorPrimary: "#ffffff",
-        borderRadius: "0.75rem",
-        fontFamily: "Archivo, system-ui, sans-serif"
-      }
-    }}
-  >
-    <AppShell />
+  <>
+    <AppSettingsProvider>
+      <BrowserRouter>
+        <ErrorBoundary>
+          <RoutedApp />
+        </ErrorBoundary>
+      </BrowserRouter>
+    </AppSettingsProvider>
     <Analytics />
-  </ClerkProvider>
+  </>
 );

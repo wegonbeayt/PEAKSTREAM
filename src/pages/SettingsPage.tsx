@@ -1,7 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { useAction, useConvex, useMutation, useQuery } from "convex/react";
-import { useUser } from "@clerk/react";
+import { useMemo, useState, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { ContentId } from "@content/contentMetadata";
 import {
   ArrowUpRight,
@@ -10,7 +8,6 @@ import {
   CircleHelp,
   Database,
   Download,
-  Eye,
   Film,
   History,
   Languages,
@@ -18,8 +15,6 @@ import {
   Palette,
   RotateCcw,
   Search,
-  SlidersHorizontal,
-  UserRound,
   X
 } from "lucide-react";
 import {
@@ -60,8 +55,7 @@ import {
 } from "@/features/settings/animeListImport";
 import {
   useBookmarkContentIds,
-  useBookmarkHydrated,
-  useAllBookmarksState,
+  useBookmarks,
   useRemoveBookmarkEntries,
   useSaveBookmarkAnimeIds,
   useSetBookmarkFolderForEntries,
@@ -86,10 +80,7 @@ import {
   setWatchProgressStore,
   type ProgressStore
 } from "@/shared/storage/viewerStateStorage";
-import { api } from "../../convex/_generated/api";
 
-const ANILIST_CLIENT_ID = import.meta.env.VITE_ANILIST_CLIENT_ID as string | undefined;
-const MAL_CLIENT_ID = import.meta.env.VITE_MAL_CLIENT_ID as string | undefined;
 const WATCH_PROGRESS_KEY = "fishystream:library:watch-progress";
 const LIBRARY_KEY_PREFIX = "fishystream:library:";
 const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
@@ -105,8 +96,7 @@ type BackupFile = {
 };
 
 const SECTIONS = [
-  { id: "accounts", label: "Connected accounts", group: "Account", icon: UserRound },
-  { id: "data", label: "Data management", group: "Account", icon: Database },
+  { id: "data", label: "Data management", group: "Your data", icon: Database },
   { id: "library", label: "Library", group: "Preferences", icon: Bookmark },
   { id: "browsing", label: "Browsing", group: "Preferences", icon: Search },
   { id: "appearance", label: "Appearance", group: "Preferences", icon: Palette },
@@ -114,7 +104,6 @@ const SECTIONS = [
   { id: "watching", label: "Watching", group: "Preferences", icon: Film },
   { id: "history", label: "History & progress", group: "Preferences", icon: History },
   { id: "player", label: "Playback", group: "Preferences", icon: MonitorPlay },
-  { id: "developer", label: "Developer", group: "General", icon: SlidersHorizontal },
   { id: "support", label: "Support & legal", group: "General", icon: CircleHelp }
 ] as const;
 
@@ -218,11 +207,6 @@ function saveTextFile(filename: string, content: string, contentType: string): v
   anchor.download = filename;
   anchor.click();
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-}
-
-function createOAuthState(): string {
-  const values = crypto.getRandomValues(new Uint8Array(32));
-  return Array.from(values, (value) => value.toString(16).padStart(2, "0")).join("");
 }
 
 function SettingLine({
@@ -422,33 +406,16 @@ function ProviderSelect({ value, onChange }: { value: string; onChange: (value: 
 
 export function SettingsPage() {
   const { settings, updateSetting, resetSettings } = useAppSettings();
-  const { isSignedIn, user } = useUser();
-  const convex = useConvex();
   const clearWatchHistory = useClearWatchHistory();
   const localProgress = useWatchProgressContext();
   const bookmarkIds = useBookmarkContentIds();
-  const bookmarksReady = useBookmarkHydrated();
-  const allBookmarks = useAllBookmarksState();
+  const bookmarks = useBookmarks();
   const saveBookmark = useToggleBookmark();
   const saveBookmarkAnimeIds = useSaveBookmarkAnimeIds();
   const removeBookmarks = useRemoveBookmarkEntries();
   const setBookmarkFolders = useSetBookmarkFolderForEntries();
-  const accountRecords = useQuery(
-    api.domains.accounts.animeAccounts.list,
-    isSignedIn ? {} : "skip"
-  );
-  const removeAccount = useMutation(api.domains.accounts.animeAccounts.remove);
-  const setAccountSync = useMutation(api.domains.accounts.animeAccounts.setSyncEnabled);
-  const finishAniListConnection = useAction(
-    api.domains.accounts.animeAccounts.finishAniListConnection
-  );
-  const finishMalConnection = useAction(
-    api.domains.accounts.animeAccounts.finishMyAnimeListConnection
-  );
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [section, setSection] = useState<SectionId>("accounts");
+  const [section, setSection] = useState<SectionId>("data");
   const [filter, setFilter] = useState("");
-  const [connecting, setConnecting] = useState<string | null>(null);
   const [clearConfirm, setClearConfirm] = useState(false);
   const [showLocalHistory, setShowLocalHistory] = useState(false);
   const [importChoice, setImportChoice] = useState<"merge" | "replace">("merge");
@@ -480,49 +447,19 @@ export function SettingsPage() {
     else navigate("/home");
   };
 
-  const getAnimeExportProgress = async () => {
-    const progressByContent = new Map<
-      string,
-      {
-        contentId: string;
-        positionSeconds: number;
-        durationSeconds: number;
-        episodeNumber?: number;
-        seasonNumber?: number;
-        completed: boolean;
-        watchedAt: number;
-      }
-    >();
-    for (const entry of getWatchProgressStore()?.entries ?? []) {
-      progressByContent.set(entry.contentId, {
-        contentId: entry.contentId,
-        positionSeconds: entry.positionSeconds,
-        durationSeconds: entry.durationSeconds,
-        episodeNumber: entry.episodeNumber,
-        seasonNumber: entry.seasonNumber,
-        completed: entry.completed,
-        watchedAt: entry.clientUpdatedAt
-      });
-    }
-    if (isSignedIn && user) {
-      const remoteEntries = await convex.query(
-        api.domains.history.watchHistory.listAllWatchProgressEntries,
-        {}
-      );
-      for (const entry of remoteEntries) {
-        const existing = progressByContent.get(entry.contentId);
-        const latest = !existing || entry.watchedAt >= existing.watchedAt ? entry : existing;
-        progressByContent.set(entry.contentId, {
-          ...latest,
-          watchedAt: Math.max(existing?.watchedAt ?? 0, entry.watchedAt)
-        });
-      }
-    }
-    return [...progressByContent.values()];
-  };
+  const getAnimeExportProgress = () =>
+    (getWatchProgressStore()?.entries ?? []).map((entry) => ({
+      contentId: entry.contentId,
+      positionSeconds: entry.positionSeconds,
+      durationSeconds: entry.durationSeconds,
+      episodeNumber: entry.episodeNumber,
+      seasonNumber: entry.seasonNumber,
+      completed: entry.completed,
+      watchedAt: entry.clientUpdatedAt
+    }));
 
   const exportData = async () => {
-    if (exportingCompleteFile || allBookmarks.isLoading) return;
+    if (exportingCompleteFile) return;
     setExportingCompleteFile(true);
     const libraryStorage: Record<string, string> = {};
     try {
@@ -541,8 +478,8 @@ export function SettingsPage() {
         libraryStorage
       };
       const animeLists = createAnimeListExports(
-        allBookmarks.items.map((item) => ({ ...item, contentId: item._id })),
-        await getAnimeExportProgress()
+        bookmarks.map((item) => ({ ...item, contentId: item._id })),
+        getAnimeExportProgress()
       );
       const completeFile = createCombinedBackup(backup, animeLists);
       saveBackupFile(completeFile);
@@ -559,12 +496,12 @@ export function SettingsPage() {
   };
 
   const exportAnimeList = async (format: AnimeListFormat) => {
-    if (exportingListFormat || allBookmarks.isLoading) return;
+    if (exportingListFormat) return;
     setExportingListFormat(format);
     try {
       const lists = createAnimeListExports(
-        allBookmarks.items.map((item) => ({ ...item, contentId: item._id })),
-        await getAnimeExportProgress()
+        bookmarks.map((item) => ({ ...item, contentId: item._id })),
+        getAnimeExportProgress()
       );
       const date = new Date().toISOString().slice(0, 10);
       if (format === "anilist") {
@@ -700,7 +637,7 @@ export function SettingsPage() {
   const importAnimeBookmarks = async (
     options: { reload?: boolean; notify?: boolean } = {}
   ): Promise<boolean> => {
-    if (!stagedAnimeFile || !bookmarksReady || importingAnimeFile) return false;
+    if (!stagedAnimeFile || importingAnimeFile) return false;
     setImportingAnimeFile(true);
     try {
       const existingIds = new Set<ContentId>(bookmarkIds);
@@ -742,9 +679,8 @@ export function SettingsPage() {
       }
 
       const importedFolderNames = [...importedByFolder.keys()];
-      const currentFolders = importChoice === "merge" ? getCustomFolders(user?.id ?? "guest") : [];
+      const currentFolders = importChoice === "merge" ? getCustomFolders() : [];
       setCustomFolders(
-        user?.id ?? "guest",
         [...new Set([...currentFolders, ...importedFolderNames])].sort((left, right) =>
           left.localeCompare(right)
         )
@@ -795,79 +731,6 @@ export function SettingsPage() {
     }
   };
 
-  useEffect(() => {
-    const fragment = new URLSearchParams(window.location.hash.slice(1));
-    const accessToken = fragment.get("access_token");
-    if (!accessToken) return;
-    const expectedState = sessionStorage.getItem("anilist_oauth_state");
-    const returnedState = fragment.get("state");
-    sessionStorage.removeItem("anilist_oauth_state");
-    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
-    if (!expectedState || returnedState !== expectedState) {
-      toast.error("AniList connection could not be verified");
-      return;
-    }
-    setConnecting("anilist");
-    void finishAniListConnection({ accessToken })
-      .then(({ username }) => toast.success(`Connected AniList as ${username}`))
-      .catch((error) =>
-        toast.error(error instanceof Error ? error.message : "Could not connect to AniList")
-      )
-      .finally(() => setConnecting(null));
-  }, [finishAniListConnection]);
-
-  useEffect(() => {
-    const code = searchParams.get("code");
-    if (!code || searchParams.get("state") !== sessionStorage.getItem("mal_oauth_state")) return;
-    const verifier = sessionStorage.getItem("mal_oauth_verifier");
-    sessionStorage.removeItem("mal_oauth_state");
-    sessionStorage.removeItem("mal_oauth_verifier");
-    setSearchParams({}, { replace: true });
-    if (!verifier || !MAL_CLIENT_ID) return;
-    setConnecting("myanimelist");
-    void finishMalConnection({
-      code,
-      codeVerifier: verifier,
-      clientId: MAL_CLIENT_ID,
-      redirectUri: `${window.location.origin}/settings`
-    })
-      .then(({ username }) => toast.success(`Connected MyAnimeList as ${username}`))
-      .catch((error) =>
-        toast.error(error instanceof Error ? error.message : "Could not connect to MyAnimeList")
-      )
-      .finally(() => setConnecting(null));
-  }, [finishMalConnection, searchParams, setSearchParams]);
-
-  const connectAniList = () => {
-    if (!ANILIST_CLIENT_ID) return;
-    const stateValue = createOAuthState();
-    sessionStorage.setItem("anilist_oauth_state", stateValue);
-    const authorizeUrl = new URL("https://anilist.co/api/v2/oauth/authorize");
-    authorizeUrl.searchParams.set("client_id", ANILIST_CLIENT_ID);
-    authorizeUrl.searchParams.set("response_type", "token");
-    authorizeUrl.searchParams.set("state", stateValue);
-    window.location.assign(authorizeUrl.toString());
-  };
-
-  const connectMyAnimeList = () => {
-    if (!MAL_CLIENT_ID) return;
-    const stateValue = createOAuthState();
-    const verifier = createOAuthState();
-    sessionStorage.setItem("mal_oauth_state", stateValue);
-    sessionStorage.setItem("mal_oauth_verifier", verifier);
-    const authorizeUrl = new URL("https://myanimelist.net/v1/oauth2/authorize");
-    authorizeUrl.searchParams.set("response_type", "code");
-    authorizeUrl.searchParams.set("client_id", MAL_CLIENT_ID);
-    authorizeUrl.searchParams.set("redirect_uri", `${window.location.origin}/settings`);
-    authorizeUrl.searchParams.set("code_challenge", verifier);
-    authorizeUrl.searchParams.set("code_challenge_method", "plain");
-    authorizeUrl.searchParams.set("state", stateValue);
-    window.location.assign(authorizeUrl.toString());
-  };
-
-  const account = (provider: "anilist" | "myanimelist") =>
-    accountRecords?.find((item) => item.provider === provider);
-
   const navItem = (id: SectionId, compact = false) => {
     const entry = SECTIONS.find((item) => item.id === id)!;
     const Icon = entry.icon;
@@ -885,95 +748,6 @@ export function SettingsPage() {
       </Button>
     );
   };
-
-  const renderAccounts = () => (
-    <SectionSurface>
-      <div className="mb-4">
-        <h2 className="text-sm font-semibold">Anime tracking</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Sync watched episodes with your tracking accounts.
-        </p>
-      </div>
-      <div className="divide-y divide-border/60">
-        {[
-          {
-            id: "anilist" as const,
-            name: "AniList",
-            configured: Boolean(ANILIST_CLIENT_ID),
-            connect: connectAniList
-          },
-          {
-            id: "myanimelist" as const,
-            name: "MyAnimeList",
-            configured: Boolean(MAL_CLIENT_ID),
-            connect: connectMyAnimeList
-          }
-        ].map((service) => {
-          const linked = account(service.id);
-          return (
-            <div key={service.id} className="py-4 first:pt-0 last:pb-0">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-primary/25 bg-primary/10 text-xs font-semibold text-primary">
-                    {service.id === "anilist" ? "A" : "MAL"}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">{service.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {linked
-                        ? `Connected as ${linked.username}`
-                        : !isSignedIn
-                          ? "Sign in to connect"
-                          : service.configured
-                            ? "Not connected"
-                            : "Unavailable"}
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  size="sm"
-                  variant={linked ? "outline" : "default"}
-                  disabled={
-                    connecting !== null ||
-                    (!linked &&
-                      (!isSignedIn || !service.configured || accountRecords === undefined))
-                  }
-                  onClick={() =>
-                    linked
-                      ? void removeAccount({ provider: service.id }).then(() =>
-                          toast.success(`${service.name} disconnected`)
-                        )
-                      : service.connect()
-                  }
-                >
-                  {connecting === service.id ? "Connecting…" : linked ? "Disconnect" : "Connect"}
-                </Button>
-              </div>
-              {linked ? (
-                <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3">
-                  <span className="text-xs text-muted-foreground">Sync watch progress</span>
-                  <Switch
-                    id={`${service.id}-sync`}
-                    checked={linked.syncEnabled}
-                    onCheckedChange={(enabled) =>
-                      void setAccountSync({ provider: service.id, enabled }).catch(() =>
-                        toast.error(`Could not update ${service.name} sync setting`)
-                      )
-                    }
-                  />
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
-      {!isSignedIn ? (
-        <p className="mt-4 border-t border-border/60 pt-4 text-xs text-muted-foreground">
-          Sign in to connect anime tracking accounts.
-        </p>
-      ) : null}
-    </SectionSurface>
-  );
 
   const renderData = () => (
     <div className="space-y-5">
@@ -1028,9 +802,7 @@ export function SettingsPage() {
             <Button
               className="shrink-0"
               onClick={() => void exportData()}
-              disabled={
-                exportingCompleteFile || exportingListFormat !== null || allBookmarks.isLoading
-              }
+              disabled={exportingCompleteFile || exportingListFormat !== null}
             >
               <Download className="mr-2 h-4 w-4" />
               {exportingCompleteFile ? "Building export…" : "Export complete backup"}
@@ -1047,9 +819,7 @@ export function SettingsPage() {
               variant="outline"
               className="shrink-0"
               onClick={() => void exportAnimeList("myanimelist")}
-              disabled={
-                exportingListFormat !== null || exportingCompleteFile || allBookmarks.isLoading
-              }
+              disabled={exportingListFormat !== null || exportingCompleteFile}
             >
               <Download className="mr-2 h-4 w-4" />
               {exportingListFormat === "myanimelist" ? "Preparing XML…" : "Export MAL XML"}
@@ -1066,9 +836,7 @@ export function SettingsPage() {
               variant="outline"
               className="shrink-0"
               onClick={() => void exportAnimeList("anilist")}
-              disabled={
-                exportingListFormat !== null || exportingCompleteFile || allBookmarks.isLoading
-              }
+              disabled={exportingListFormat !== null || exportingCompleteFile}
             >
               <Download className="mr-2 h-4 w-4" />
               {exportingListFormat === "anilist" ? "Preparing JSON…" : "Export AniList JSON"}
@@ -1190,7 +958,7 @@ export function SettingsPage() {
                   ? importCompleteBackup()
                   : importAnimeBookmarks())
               }
-              disabled={!bookmarksReady || importingAnimeFile || stagedAnimeFile.items.length === 0}
+              disabled={importingAnimeFile || stagedAnimeFile.items.length === 0}
             >
               {importingAnimeFile
                 ? "Importing…"
@@ -1384,13 +1152,6 @@ export function SettingsPage() {
               value={settings.showContinueWatchingRow}
               onChange={(value) => updateSetting("showContinueWatchingRow", value)}
             />
-            <SwitchLine
-              id="sync-progress"
-              title="Sync anime progress"
-              hint="Send progress to linked accounts with sync enabled."
-              value={settings.autoSyncAnimeProgress}
-              onChange={(value) => updateSetting("autoSyncAnimeProgress", value)}
-            />
             <SelectLine
               title="Completion threshold"
               hint="Mark a title complete after this much has been watched."
@@ -1423,18 +1184,6 @@ export function SettingsPage() {
                 }
               />
             </SettingLine>
-          </SectionSurface>
-        );
-      case "developer":
-        return (
-          <SectionSurface>
-            <SwitchLine
-              id="developer-mode"
-              title="Developer mode"
-              hint="Show anime metadata maintenance tools in the player."
-              value={settings.devMode}
-              onChange={(value) => updateSetting("devMode", value)}
-            />
           </SectionSurface>
         );
       case "support":
@@ -1577,9 +1326,8 @@ export function SettingsPage() {
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="mx-auto max-w-[44rem] space-y-4 px-5 py-6 sm:px-8 sm:py-8">
-              {section === "accounts" ? renderAccounts() : null}
               {section === "data" ? renderData() : null}
-              {section !== "accounts" && section !== "data" ? renderPreferences() : null}
+              {section !== "data" ? renderPreferences() : null}
             </div>
           </div>
         </main>
@@ -1589,7 +1337,7 @@ export function SettingsPage() {
             <DialogHeader>
               <DialogTitle>Clear watch history?</DialogTitle>
               <DialogDescription>
-                This removes saved playback history from this device and your signed-in account.
+                This removes saved playback history from this device.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>

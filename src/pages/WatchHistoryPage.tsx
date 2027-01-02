@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSeoMeta } from "@/shared/seo/useSeoMeta";
-import { ArrowDownUp, LoaderCircle, Search, Trash2, X } from "lucide-react";
+import { ArrowDownUp, Search, Trash2, X } from "lucide-react";
 import { Header } from "@/ui/components/Header";
 import { MovieCard } from "@/ui/components/MovieCard";
-import { GridSkeleton, PageHeader } from "@/ui/components/UXPrimitives";
+import { PageHeader } from "@/ui/components/UXPrimitives";
 import {
-  useMyWatchHistoryPagination,
+  useSearchedWatchHistory,
   useRemoveFromHistory,
   useClearWatchHistory
 } from "@/features/library/useWatchHistory";
 import { createPlayHandler } from "@/shared/navigation/watchNavigation";
-import type { WatchHistoryPageItem } from "@content/contentMetadata";
+import type { WatchHistoryItemMeta } from "@content/contentMetadata";
 import {
   Button,
   Dialog,
@@ -68,9 +68,8 @@ export function WatchHistoryPage() {
   const [undoItemId, setUndoItemId] = useState<string | null>(null);
   const [isClearDialogOpen, setIsClearDialogOpen] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
-  const pendingRemovals = useRef(new Map<string, { item: WatchHistoryPageItem; timer: number }>());
-  const { history, isLoading, isQueryPending, isLoadingMore, canLoadMore, loadMore } =
-    useMyWatchHistoryPagination(searchQuery);
+  const pendingRemovals = useRef(new Map<string, { item: WatchHistoryItemMeta; timer: number }>());
+  const history = useSearchedWatchHistory(searchQuery);
   const removeFromHistory = useRemoveFromHistory();
   const clearWatchHistory = useClearWatchHistory();
 
@@ -102,7 +101,7 @@ export function WatchHistoryPage() {
 
   const handlePlay = createPlayHandler(navigate);
 
-  const handleRemove = (item: WatchHistoryPageItem) => {
+  const handleRemove = (item: WatchHistoryItemMeta) => {
     const existing = pendingRemovals.current.get(item._id);
     if (existing) window.clearTimeout(existing.timer);
     setRemovedIds((current) => new Set(current).add(item._id));
@@ -158,7 +157,6 @@ export function WatchHistoryPage() {
   };
 
   const isSearching = searchQuery.trim().length > 0;
-  const isInitialLoad = isLoading && history.length === 0 && !isSearching;
 
   return (
     <div data-fishy-page="history" className="app-canvas min-h-screen">
@@ -237,16 +235,11 @@ export function WatchHistoryPage() {
             aria-live="polite"
           >
             <p>
-              {isQueryPending ? (
-                <span className="inline-flex items-center gap-2">
-                  <LoaderCircle className="h-4 w-4 animate-spin text-primary motion-reduce:animate-none" />
-                  Updating results
-                </span>
-              ) : isSearching ? (
-                `${visibleHistory.length} matching ${visibleHistory.length === 1 ? "title" : "titles"}`
-              ) : visibleHistory.length > 0 ? (
-                `${visibleHistory.length} ${visibleHistory.length === 1 ? "title" : "titles"} shown`
-              ) : null}
+              {isSearching
+                ? `${visibleHistory.length} matching ${visibleHistory.length === 1 ? "title" : "titles"}`
+                : visibleHistory.length > 0
+                  ? `${visibleHistory.length} ${visibleHistory.length === 1 ? "title" : "titles"} shown`
+                  : null}
             </p>
             {isSearching && (
               <Button
@@ -262,11 +255,7 @@ export function WatchHistoryPage() {
           </div>
         </section>
 
-        {isInitialLoad ? (
-          <div aria-label="Loading watch history">
-            <GridSkeleton count={12} />
-          </div>
-        ) : visibleHistory.length === 0 && !isSearching && !isQueryPending ? (
+        {visibleHistory.length === 0 && !isSearching ? (
           <section className="flex min-h-72 flex-col items-center justify-center media-surface rounded-xl px-6 py-12 text-center">
             <div className="mb-5 grid h-14 w-14 place-items-center rounded-xl bg-foreground/8">
               <span className="font-display text-2xl font-semibold">▶</span>
@@ -281,7 +270,7 @@ export function WatchHistoryPage() {
               Browse films
             </Button>
           </section>
-        ) : visibleHistory.length === 0 && isSearching && !isQueryPending ? (
+        ) : visibleHistory.length === 0 ? (
           <section className="flex min-h-72 flex-col items-center justify-center media-surface rounded-xl px-6 py-12 text-center">
             <div className="mb-5 grid h-14 w-14 place-items-center rounded-xl bg-foreground/8">
               <Search className="h-6 w-6" />
@@ -298,15 +287,10 @@ export function WatchHistoryPage() {
               Clear search
             </Button>
           </section>
-        ) : visibleHistory.length === 0 && isQueryPending ? (
-          <div aria-hidden="true">
-            <GridSkeleton count={8} />
-          </div>
         ) : (
           <>
             <div
-              className={`grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 ${isQueryPending ? "opacity-60" : ""}`}
-              aria-busy={isQueryPending}
+              className={`grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7`}
             >
               {sortedHistory.map((item) => (
                 <div key={item._id} className="group relative min-w-0">
@@ -324,20 +308,6 @@ export function WatchHistoryPage() {
                 </div>
               ))}
             </div>
-
-            {canLoadMore && (
-              <div className="flex justify-center pt-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="min-h-11 rounded-xl px-6"
-                  onClick={loadMore}
-                  disabled={isLoadingMore || isQueryPending}
-                >
-                  {isLoadingMore ? "Loading titles…" : "Load more titles"}
-                </Button>
-              </div>
-            )}
           </>
         )}
 
@@ -354,7 +324,8 @@ export function WatchHistoryPage() {
           <DialogContent data-content-modal="true">
             <DialogTitle>Clear watch history?</DialogTitle>
             <DialogDescription>
-              This removes your watched progress and history. Saved titles in your Watchlist will remain.
+              This removes your watched progress and history. Saved titles in your Watchlist will
+              remain.
             </DialogDescription>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setIsClearDialogOpen(false)}>

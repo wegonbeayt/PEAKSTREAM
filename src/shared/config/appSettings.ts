@@ -28,14 +28,12 @@ export interface AppSettings {
   defaultAnimeLanguage: AnimeLanguagePreference;
   showEpisodeRatings: boolean;
   showFillerEpisodes: boolean;
-  devMode: boolean;
   autoplayVideo: boolean;
   autoplayNextEpisode: boolean;
   autoSkipIntro: boolean;
   pauseWatchHistory: boolean;
   completionThreshold: number;
   contentLanguage: ContentLanguagePreference;
-  autoSyncAnimeProgress: boolean;
 }
 
 export const MOVIE_SORT_OPTIONS: SortOption[] = [
@@ -69,12 +67,10 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   defaultAnimeLanguage: "dub",
   showEpisodeRatings: false,
   showFillerEpisodes: true,
-  devMode: false,
   autoplayVideo: false,
   autoplayNextEpisode: false,
   autoSkipIntro: false,
   pauseWatchHistory: false,
   completionThreshold: 80,
-  contentLanguage: "en-US",
-  autoSyncAnimeProgress: true
+  contentLanguage: "en-US"
 };

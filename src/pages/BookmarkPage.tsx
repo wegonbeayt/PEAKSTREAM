@@ -25,19 +25,16 @@ import {
 import { Header } from "@/ui/components/Header";
 import { MovieCard } from "@/ui/components/MovieCard";
 import { RecommendationsSection } from "@/ui/components/RecommendationsSection";
-import { EmptyState, GridSkeleton, PageHeader } from "@/ui/components/UXPrimitives";
+import { EmptyState, PageHeader } from "@/ui/components/UXPrimitives";
 import {
-  useBookmarkPagination,
-  useUpdateBookmarkFolder,
-  useDeleteBookmarkFolder,
-  useRenameBookmarkFolder,
+  useBookmarkFolders,
+  useBookmarks,
+  useReplaceBookmarkFolder,
   useRemoveBookmarkEntries,
   useSetBookmarkFolderForEntries,
-  useBookmarkSummary,
   useUpdateBookmarkStatus,
   type BookmarkStatus
 } from "@/features/library/useBookmark";
-import { useUser } from "@clerk/react";
 import { createPlayHandler } from "@/shared/navigation/watchNavigation";
 import {
   Button,
@@ -58,7 +55,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem
 } from "@fishy/ui";
-import type { BookmarkStatusState, ContentId, BookmarkGridItem } from "@content/contentMetadata";
+import type { ContentId, BookmarkGridItem } from "@content/contentMetadata";
 import {
   getCustomFolders,
   setCustomFolders as setLSCustomFolders
@@ -579,9 +576,6 @@ function FolderSection({
   onDropSection,
   onRename,
   onDeleteRequest,
-  canLoadMore,
-  isLoadingMore,
-  onLoadMore,
   renderItem
 }: {
   name: string;
@@ -594,9 +588,6 @@ function FolderSection({
   onDropSection: (e: React.DragEvent) => void;
   onRename: () => void;
   onDeleteRequest: () => void;
-  canLoadMore: boolean;
-  isLoadingMore: boolean;
-  onLoadMore: () => void;
   renderItem: (item: BookmarkGridItem) => ReactNode;
 }) {
   return (
@@ -672,20 +663,6 @@ function FolderSection({
               <div key={item._id}>{renderItem(item)}</div>
             ))}
           </div>
-
-          {canLoadMore && (
-            <div className="flex justify-center pt-2">
-              <Button
-                type="button"
-                variant="secondary"
-                className="rounded-md"
-                onClick={onLoadMore}
-                disabled={isLoadingMore}
-              >
-                {isLoadingMore ? "Loading…" : "Load more items"}
-              </Button>
-            </div>
-          )}
         </>
       )}
     </section>
@@ -695,7 +672,6 @@ function FolderSection({
 export function BookmarkPage() {
   const { settings, updateSetting } = useAppSettings();
   const navigate = useNavigate();
-  const { user } = useUser();
   const initialFilters = getStoredFilters(settings.customBookmarkStatuses);
   const [folderFilter, setFolderFilter] = useState(initialFilters.folder);
   const [searchQuery, setSearchQuery] = useState(initialFilters.search);
@@ -710,29 +686,13 @@ export function BookmarkPage() {
     noIndex: true
   });
 
-  const {
-    items: bookmarkData,
-    canLoadMore,
-    isLoadingMore,
-    loadMore
-  } = useBookmarkPagination(
-    folderFilter === "all" ? undefined : folderFilter === "unsorted" ? null : folderFilter,
-    debouncedSearchQuery,
-    statusFilter
-  );
-  const bookmarkSummary = useBookmarkSummary();
-  const [bookmark, setBookmark] = useState<typeof bookmarkData>(undefined);
-  const pendingFolderMoves = useRef<Map<ContentId, string | undefined>>(new Map());
-  const updateFolder = useUpdateBookmarkFolder();
+  const bookmark = useBookmarks();
+  const savedFolders = useBookmarkFolders();
   const setFolderForEntries = useSetBookmarkFolderForEntries();
   const removeEntries = useRemoveBookmarkEntries();
-  const deleteFolder = useDeleteBookmarkFolder();
-  const renameFolder = useRenameBookmarkFolder();
+  const replaceFolder = useReplaceBookmarkFolder();
   const newFolderNameRef = useRef<HTMLInputElement>(null);
-  const [pendingFolderLoad, setPendingFolderLoad] = useState<string | null>(null);
-  const [customFolders, setCustomFolders] = useState<string[]>(() =>
-    getCustomFolders(user?.id ?? "guest")
-  );
+  const [customFolders, setCustomFolders] = useState<string[]>(getCustomFolders);
   const [draggedContentId, setDraggedContentId] = useState<ContentId | null>(null);
   const [pendingDeleteFolder, setPendingDeleteFolder] = useState<string | null>(null);
   const [isAutoSortDialogOpen, setIsAutoSortDialogOpen] = useState(false);
@@ -765,9 +725,6 @@ export function BookmarkPage() {
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
-    setCollapsedFolders(new Set());
-  }, [user?.id]);
-  useEffect(() => {
     if (typeof window === "undefined") return;
     setSessionStorageItem(
       FILTER_PREF_KEY,
@@ -778,23 +735,7 @@ export function BookmarkPage() {
         status: statusFilter
       })
     );
-  }, [folderFilter, listTypeFilter, searchQuery, statusFilter, user?.id]);
-
-  useEffect(() => {
-    if (!bookmarkData) return;
-    setBookmark(
-      bookmarkData.map((item) => {
-        const pendingFolder = pendingFolderMoves.current.get(item._id);
-        if (pendingFolder === undefined && !pendingFolderMoves.current.has(item._id)) return item;
-        const serverFolder = item.bookmarkFolder?.trim() || undefined;
-        if (serverFolder === pendingFolder) {
-          pendingFolderMoves.current.delete(item._id);
-          return item;
-        }
-        return { ...item, bookmarkFolder: pendingFolder };
-      })
-    );
-  }, [bookmarkData]);
+  }, [folderFilter, listTypeFilter, searchQuery, statusFilter]);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -806,7 +747,6 @@ export function BookmarkPage() {
   }, []);
 
   useEffect(() => {
-    if (!bookmark) return;
     setSelectedIds((current) => {
       if (current.size === 0) return current;
       const validIds = new Set(bookmark.map((item) => item._id));
@@ -832,11 +772,10 @@ export function BookmarkPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectionMode]);
 
-  const folderNames = useMemo(() => {
-    return Array.from(
-      new Set([...customFolders, ...(bookmarkSummary?.folders.map((folder) => folder.name) ?? [])])
-    ).sort((a, b) => a.localeCompare(b));
-  }, [customFolders, bookmarkSummary]);
+  const folderNames = useMemo(
+    () => [...new Set([...customFolders, ...savedFolders])].sort((a, b) => a.localeCompare(b)),
+    [customFolders, savedFolders]
+  );
 
   const folderOptions = useMemo(() => {
     const options = new Set(folderNames);
@@ -848,7 +787,6 @@ export function BookmarkPage() {
   }, [folderFilter, folderNames]);
 
   const filteredBookmark = useMemo(() => {
-    if (!bookmark) return [];
     const normalizedQuery = debouncedSearchQuery
       .trim()
       .toLocaleLowerCase()
@@ -866,12 +804,11 @@ export function BookmarkPage() {
         folderFilter === "all" ||
         (folderFilter === "unsorted" ? !itemFolder : itemFolder === folderFilter);
       const matchesSearch =
-        user || !normalizedQuery
-          ? true
-          : item.title
-              .toLocaleLowerCase()
-              .replace(/[^\p{L}\p{N}]/gu, "")
-              .includes(normalizedQuery);
+        !normalizedQuery ||
+        item.title
+          .toLocaleLowerCase()
+          .replace(/[^\p{L}\p{N}]/gu, "")
+          .includes(normalizedQuery);
       return matchesType && matchesStatus && matchesFolder && matchesSearch;
     });
   }, [
@@ -880,59 +817,23 @@ export function BookmarkPage() {
     folderFilter,
     listTypeFilter,
     statusFilter,
-    user,
     bookmark
   ]);
 
-  const handleAssignStatus = async (contentId: ContentId, status?: BookmarkStatus) => {
-    const previous = bookmark?.find((item) => item._id === contentId)?.bookmarkStatus;
-    const current = previous;
-    const next: BookmarkStatusState | undefined = status
-      ? { ...current, value: status }
-      : current?.season === undefined
-        ? undefined
-        : { season: current.season };
-    setBookmark((items) =>
-      items?.map((item) => (item._id === contentId ? { ...item, bookmarkStatus: next } : item))
-    );
-    try {
-      await updateBookmarkStatus(contentId, next);
-    } catch {
-      setBookmark((items) =>
-        items?.map((item) =>
-          item._id === contentId ? { ...item, bookmarkStatus: previous } : item
-        )
-      );
-      toast.error("Failed to update status");
-    }
+  const statusOf = (contentId: ContentId) =>
+    bookmark.find((item) => item._id === contentId)?.bookmarkStatus;
+
+  const handleAssignStatus = (contentId: ContentId, status?: BookmarkStatus) => {
+    updateBookmarkStatus(contentId, { ...statusOf(contentId), value: status });
   };
 
-  const handleAssignSeason = async (contentId: ContentId, season?: number) => {
-    const previous = bookmark?.find((item) => item._id === contentId)?.bookmarkStatus;
-    const next: BookmarkStatusState | undefined =
-      season === undefined
-        ? previous?.value
-          ? { value: previous.value }
-          : undefined
-        : { ...previous, season };
-    setBookmark((items) =>
-      items?.map((item) => (item._id === contentId ? { ...item, bookmarkStatus: next } : item))
-    );
-    try {
-      await updateBookmarkStatus(contentId, next);
-    } catch {
-      setBookmark((items) =>
-        items?.map((item) =>
-          item._id === contentId ? { ...item, bookmarkStatus: previous } : item
-        )
-      );
-      toast.error("Failed to update target season");
-    }
+  const handleAssignSeason = (contentId: ContentId, season?: number) => {
+    updateBookmarkStatus(contentId, { ...statusOf(contentId), season });
   };
 
   const sortedFilteredBookmark = useMemo(() => {
     const filtered = filteredBookmark;
-    const originalIndices = new Map(bookmark?.map((item, idx) => [item._id, idx]) ?? []);
+    const originalIndices = new Map(bookmark.map((item, idx) => [item._id, idx]));
     if (sortBy === "oldest") {
       return [...filtered].sort(
         (a, b) => (originalIndices.get(b._id) ?? 0) - (originalIndices.get(a._id) ?? 0)
@@ -972,35 +873,17 @@ export function BookmarkPage() {
 
   const persistCustomFolders = (folders: string[]) => {
     setCustomFolders(folders);
-    setLSCustomFolders(user?.id ?? "guest", folders);
+    setLSCustomFolders(folders);
   };
 
   useEffect(() => {
-    const refreshFolders = () => setCustomFolders(getCustomFolders(user?.id ?? "guest"));
+    const refreshFolders = () => setCustomFolders(getCustomFolders());
     refreshFolders();
     window.addEventListener("fishystream:bookmark-folders-changed", refreshFolders);
     return () => window.removeEventListener("fishystream:bookmark-folders-changed", refreshFolders);
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (!pendingFolderLoad || pendingFolderLoad !== folderFilter || !canLoadMore || isLoadingMore) {
-      return;
-    }
-    setPendingFolderLoad(null);
-    loadMore();
-  }, [canLoadMore, folderFilter, isLoadingMore, loadMore, pendingFolderLoad]);
+  }, []);
 
   const handlePlay = createPlayHandler(navigate, "movie");
-
-  const handleLoadMoreForFolder = (groupName: string) => {
-    const targetFolder = groupName === "Unsorted" ? "unsorted" : groupName;
-    if (folderFilter !== targetFolder) {
-      setPendingFolderLoad(targetFolder);
-      setFolderFilter(targetFolder);
-      return;
-    }
-    loadMore();
-  };
 
   const handleCreateFolder = () => {
     const normalized = newFolderNameRef.current?.value.trim() ?? "";
@@ -1020,52 +903,20 @@ export function BookmarkPage() {
     toast.success(`Created folder "${normalized}"`);
   };
 
-  const handleAssignFolder = async (
-    contentId: ContentId,
-    folderValue: string,
-    options?: { silent?: boolean }
-  ) => {
-    if (!user) return false;
-    const nextFolder = folderValue === "unsorted" ? undefined : folderValue;
-    const previousFolder = bookmark?.find((item) => item._id === contentId)?.bookmarkFolder;
-    pendingFolderMoves.current.set(contentId, nextFolder);
-    setBookmark((current) =>
-      current?.map((item) =>
-        item._id === contentId ? { ...item, bookmarkFolder: nextFolder } : item
-      )
-    );
-    try {
-      await updateFolder({ contentId, folder: nextFolder });
-      if (!options?.silent) {
-        toast.success(folderValue === "unsorted" ? "Removed from folder" : "Folder updated");
-      }
-      return true;
-    } catch {
-      pendingFolderMoves.current.delete(contentId);
-      setBookmark((current) =>
-        current?.map((item) =>
-          item._id === contentId ? { ...item, bookmarkFolder: previousFolder } : item
-        )
-      );
-      if (!options?.silent) toast.error("Couldn't update folder");
-      return false;
-    }
+  const handleAssignFolder = async (contentId: ContentId, folderValue: string) => {
+    const folder = folderValue === "unsorted" ? undefined : folderValue;
+    await setFolderForEntries([contentId], folder);
+    toast.success(folder ? "Folder updated" : "Removed from folder");
   };
 
   const handleDeleteFolder = async (folderNameToDelete: string) => {
-    try {
-      await deleteFolder(folderNameToDelete);
-    } catch {
-      toast.error("Couldn't delete folder");
-      return;
-    }
+    replaceFolder(folderNameToDelete);
     persistCustomFolders(customFolders.filter((folder) => folder !== folderNameToDelete));
     if (folderFilter === folderNameToDelete) setFolderFilter("all");
     toast.success(`Deleted folder "${folderNameToDelete}"`);
   };
 
   const handleAutoSortFolders = async () => {
-    if (!bookmark) return;
     const neededFolders = ["Movies", "TV Shows"];
     persistCustomFolders(
       Array.from(new Set([...customFolders, ...neededFolders])).sort((a, b) => a.localeCompare(b))
@@ -1176,7 +1027,7 @@ export function BookmarkPage() {
   }
 
   async function handleBulkRemove() {
-    if (selectedIds.size === 0 || !bookmark) return;
+    if (selectedIds.size === 0) return;
     setIsBulkRemoving(true);
     const targets = bookmark.filter((item) => selectedIds.has(item._id));
     try {
@@ -1196,12 +1047,7 @@ export function BookmarkPage() {
   }
 
   async function handleRenameFolder(folderName: string, nextName: string) {
-    try {
-      await renameFolder(folderName, nextName);
-    } catch {
-      toast.error("Couldn't rename that folder");
-      return false;
-    }
+    replaceFolder(folderName, nextName);
     persistCustomFolders(
       Array.from(new Set(customFolders.filter((f) => f !== folderName).concat(nextName))).sort(
         (a, b) => a.localeCompare(b)
@@ -1221,25 +1067,9 @@ export function BookmarkPage() {
     });
   }
 
-  if (bookmark === undefined) {
-    return (
-      <div data-fishy-page="bookmarks" className="app-canvas min-h-screen">
-        <Header />
-        <div className="page-shell-wide page-stack">
-          <GridSkeleton variant="library" />
-        </div>
-      </div>
-    );
-  }
-
-  const totalItemCount = user ? (bookmarkSummary?.total ?? bookmark.length) : bookmark.length;
-  const unsortedItemCount = user
-    ? (bookmarkSummary?.unsorted ?? 0)
-    : bookmark.filter((item) => !item.bookmarkFolder?.trim()).length;
+  const unsortedItemCount = bookmark.filter((item) => !item.bookmarkFolder?.trim()).length;
   const folderItemCount = (folder: string) =>
-    user
-      ? (bookmarkSummary?.folders.find((entry) => entry.name === folder)?.count ?? 0)
-      : bookmark.filter((item) => item.bookmarkFolder?.trim() === folder).length;
+    bookmark.filter((item) => item.bookmarkFolder?.trim() === folder).length;
   const hasAnyItems = bookmark.length > 0 || Boolean(searchQuery.trim());
   const isFolderOnlyEmpty =
     filteredBookmark.length === 0 &&
@@ -1296,7 +1126,7 @@ export function BookmarkPage() {
                       onClick={() => setFolderFilter("all")}
                       className="rounded-xl"
                     >
-                      All <span className="ml-1 opacity-60">{totalItemCount}</span>
+                      All <span className="ml-1 opacity-60">{bookmark.length}</span>
                     </Button>
                     <Button
                       variant={folderFilter === "unsorted" ? "default" : "secondary"}
@@ -1420,22 +1250,13 @@ export function BookmarkPage() {
                   onValueChange={(value) => setListTypeFilter(value as TypeFilter)}
                 >
                   <TabsList className="h-10 rounded-xl border border-border/65 bg-muted/45 p-1">
-                    <TabsTrigger
-                      value="all"
-                      className="rounded-lg px-3 text-xs"
-                    >
+                    <TabsTrigger value="all" className="rounded-lg px-3 text-xs">
                       All
                     </TabsTrigger>
-                    <TabsTrigger
-                      value="movie"
-                      className="rounded-lg px-3 text-xs"
-                    >
+                    <TabsTrigger value="movie" className="rounded-lg px-3 text-xs">
                       Films
                     </TabsTrigger>
-                    <TabsTrigger
-                      value="tv"
-                      className="rounded-lg px-3 text-xs"
-                    >
+                    <TabsTrigger value="tv" className="rounded-lg px-3 text-xs">
                       Series
                     </TabsTrigger>
                   </TabsList>
@@ -1469,7 +1290,7 @@ export function BookmarkPage() {
                   {filteredBookmark.length} titles
                 </div>
 
-                {user && (
+                {bookmark.length > 0 && (
                   <Button
                     type="button"
                     variant={selectionMode ? "default" : "secondary"}
@@ -1598,9 +1419,6 @@ export function BookmarkPage() {
                   }}
                   onRename={() => openRenameFolder(groupName)}
                   onDeleteRequest={() => setPendingDeleteFolder(groupName)}
-                  canLoadMore={canLoadMore}
-                  isLoadingMore={isLoadingMore}
-                  onLoadMore={() => handleLoadMoreForFolder(groupName)}
                   renderItem={(item) => (
                     <BookmarkCard
                       item={item}

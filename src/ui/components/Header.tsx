@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { useClerk, useUser } from "@clerk/react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   BookMarked,
@@ -10,22 +9,18 @@ import {
   Film,
   History,
   Home,
-  LogOut,
   Menu,
   Search,
   ShieldAlert,
   Sparkles,
   Star,
-  Tv,
-  UserRound
+  Tv
 } from "lucide-react";
 import {
   Button,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuTrigger,
   Sheet,
   SheetContent,
@@ -128,13 +123,7 @@ function useHeaderScroll() {
 }
 
 export function Header() {
-  const { isSignedIn, user } = useUser();
-  const { signOut } = useClerk();
   const navigate = useNavigate();
-  const openSignIn = () =>
-    navigate("/sign-in", {
-      state: { from: window.location.pathname + window.location.search }
-    });
   const isActive = useIsActive();
   const { scrolled, hidden } = useHeaderScroll();
   const install = useInstallPrompt();
@@ -239,36 +228,6 @@ export function Header() {
               <span className="hidden xl:inline">Install</span>
             </Button>
           ) : null}
-          {isSignedIn ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={<Button variant="ghost" size="icon" aria-label="Account" />}
-              >
-                <UserRound className="size-4.5" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={12} className="w-52">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="truncate px-3">
-                    {user?.firstName ?? "Account"}
-                  </DropdownMenuLabel>
-                  <DropdownMenuItem variant="destructive" onClick={() => signOut()}>
-                    <LogOut />
-                    Sign out
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : (
-            <Button
-              variant="ghost"
-              onClick={openSignIn}
-              aria-label="Sign in"
-              className="gap-2 px-3 font-semibold text-foreground/85"
-            >
-              <UserRound className="size-4" />
-              <span className="hidden xl:inline">Sign in</span>
-            </Button>
-          )}
         </div>
       </header>
 
@@ -347,20 +306,6 @@ export function Header() {
                 Install app
               </Button>
             ) : null}
-            {isSignedIn ? (
-              <Button
-                variant="ghost"
-                className="h-11 w-full justify-start gap-3 px-3 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={() => signOut()}
-              >
-                <LogOut className="h-4.5 w-4.5" />
-                Sign out
-              </Button>
-            ) : (
-              <Button className="mt-4 w-full" onClick={openSignIn}>
-                Sign in
-              </Button>
-            )}
           </div>
         </SheetContent>
       </Sheet>

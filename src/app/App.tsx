@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useUser } from "@clerk/react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Header } from "@/ui/components/Header";
 import { Hero } from "@/ui/components/Hero";
@@ -24,7 +23,6 @@ import { useSeoMeta } from "@/shared/seo/useSeoMeta";
 import { UrlContentModal } from "@/ui/components/ContentModal";
 
 export function App() {
-  const { isSignedIn } = useUser();
   const navigate = useNavigate();
   const { settings } = useAppSettings();
 
@@ -38,7 +36,7 @@ export function App() {
 
   return (
     <>
-      <HomepageContent handlePlay={handlePlay} isSignedIn={isSignedIn} settings={settings} />
+      <HomepageContent handlePlay={handlePlay} settings={settings} />
       <UrlContentModal onPlay={handlePlay} />
     </>
   );
@@ -86,19 +84,17 @@ function AnimeRow({ onPlay }: { onPlay: PlayHandler }) {
 
 function HomepageContent({
   handlePlay,
-  isSignedIn,
   settings
 }: {
   handlePlay: PlayHandler;
-  isSignedIn: boolean | undefined;
   settings: ReturnType<typeof useAppSettings>["settings"];
 }) {
   const location = useLocation();
   const homepage = useHomepageContent();
   const categories = homepage?.categories ?? [];
   const featuredContent = homepage?.featured;
-  const continueWatching = useContinueWatching(settings.showContinueWatchingRow, 20) ?? [];
-  const { recommendations } = useRecommendations(20, "all", 0, !!isSignedIn);
+  const continueWatching = useContinueWatching(settings.showContinueWatchingRow, 20);
+  const { recommendations } = useRecommendations(20);
   const trendingTopTen = useTrendingTopTen();
   const isDiscoverMode = location.pathname === "/discover";
 
@@ -169,7 +165,7 @@ function HomepageContent({
             <ContinueWatchingRow
               content={continueWatching}
               onPlay={handlePlay}
-              viewAllHref={isSignedIn ? "/history" : undefined}
+              viewAllHref="/history"
             />
 
             <ContentRow

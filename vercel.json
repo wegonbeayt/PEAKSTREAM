@@ -5,7 +5,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://becoming-mammoth-4660.clerk.accounts.dev https://cdn.protect.clerk.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self' data: https:; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: wss: blob: data:; worker-src 'self' blob:; frame-src 'self' https: blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data: https:; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: wss: blob: data:; worker-src 'self' blob:; frame-src 'self' https: blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
         },
         {
           "key": "X-Frame-Options",
@@ -117,22 +117,18 @@
     {
       "source": "/watch/:id",
       "destination": "/index.html"
-    },
-    {
-      "source": "/sign-in",
-      "destination": "/index.html"
-    },
+    }
+  ],
+  "redirects": [
     {
       "source": "/sign-in/:path*",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/sign-up",
-      "destination": "/index.html"
+      "destination": "/home",
+      "permanent": false
     },
     {
       "source": "/sign-up/:path*",
-      "destination": "/index.html"
+      "destination": "/home",
+      "permanent": false
     }
   ]
 }

@@ -1,6 +1,5 @@
 export type ContentType = "movie" | "tv";
 export type ContentId = `tmdb:${ContentType}:${string}`;
-type ContentTypeWire = 0 | 1;
 
 export interface ContentCard {
   _id: ContentId;
@@ -88,33 +87,6 @@ export interface WatchHistoryItemMeta extends ContentCard {
   dub?: boolean;
 }
 
-export type WatchHistoryPageItem = Pick<
-  WatchHistoryItemMeta,
-  | "_id"
-  | "title"
-  | "type"
-  | "posterUrl"
-  | "progress"
-  | "seasonNumber"
-  | "episodeNumber"
-  | "source"
-  | "dub"
->;
-
-export interface WatchProgressEntryMeta {
-  contentId: ContentId;
-  progress: number;
-  positionSeconds: number;
-  durationSeconds: number;
-  completed: boolean;
-  watchedAt: number;
-  seasonNumber?: number;
-  episodeNumber?: number;
-  source?: string;
-  dub?: boolean;
-  progressId?: string;
-}
-
 export interface SeasonMetaSummary {
   seasonNumber: number;
   episodeCount: number;
@@ -129,9 +101,6 @@ export interface AniListEpisodeMapping {
   anilistEpisodeNumber: number;
 }
 
-const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/";
-const TMDB_IMAGE_WIRE_PREFIX = "~";
-
 export function makeContentId(type: ContentType, tmdbId: string | number): ContentId {
   return `tmdb:${type}:${String(tmdbId)}` as ContentId;
 }
@@ -141,20 +110,4 @@ export function parseContentId(id: string): { type: ContentType; tmdbId: string 
   const tmdbId = rest.join(":");
   if (prefix !== "tmdb" || (type !== "movie" && type !== "tv") || !tmdbId) return null;
   return { type, tmdbId };
-}
-
-export function fromContentTypeWire(type: ContentTypeWire | ContentType): ContentType {
-  return type === 1 || type === "tv" ? "tv" : "movie";
-}
-
-export function toImageWire(url: string): string {
-  return url.startsWith(TMDB_IMAGE_BASE)
-    ? `${TMDB_IMAGE_WIRE_PREFIX}${url.slice(TMDB_IMAGE_BASE.length)}`
-    : url;
-}
-
-export function fromImageWire(url: string): string {
-  return url.startsWith(TMDB_IMAGE_WIRE_PREFIX)
-    ? `${TMDB_IMAGE_BASE}${url.slice(TMDB_IMAGE_WIRE_PREFIX.length)}`
-    : url;
 }

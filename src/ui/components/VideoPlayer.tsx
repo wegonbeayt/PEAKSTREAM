@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CustomVideoPlayer } from "./CustomVideoPlayer";
-import { useAction, useConvexAuth } from "convex/react";
-import { api } from "../../../convex/_generated/api";
 import {
   ArrowLeft,
   Loader2,
@@ -15,9 +13,6 @@ import {
 } from "lucide-react";
 import {
   Button,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -32,14 +27,12 @@ import type { ProviderUiMode } from "@/ui/components/ProviderSourceSelect";
 import { getServerLabel, ServerChooser } from "@/ui/components/ServerChooser";
 import { useGetProgress, useUpdateProgress } from "@/features/library/useWatchProgress";
 import { useAppSettings } from "@/features/settings/useAppSettings";
-import { useOneShotConvexQuery } from "@/shared/useOneShotConvexQuery";
 import { parsePlayerMessage, isTrustedPlayerMessageOrigin } from "@fishy/providers/playback";
 import { getProviderByKey, type StreamSource } from "@fishy/providers/streaming";
 import {
   getNextEpisodeAddress,
   hasNextEpisode as hasProviderNextEpisode,
-  isAnimeProviderContent,
-  shouldWaitForAnimeSeasonMetadata
+  isAnimeProviderContent
 } from "@fishy/providers/playback";
 import { buildWatchPath } from "@/shared/navigation/watchNavigation";
 import type { AniListWatchOrderItem } from "@fishy/providers/anime/anilist";
@@ -54,6 +47,7 @@ import {
   type PlaybackPlayer
 } from "@/features/playback/model/playbackUrl";
 import type { ContentPlayback } from "@content/contentMetadata";
+import { useAnimeSeason } from "@/features/playback/useAnimeSeason";
 import { useServerHistory } from "@/features/playback/useServerHistory";
 import {
   usePlaybackSession,
@@ -67,7 +61,6 @@ interface VideoPlayerProps {
 }
 
 const NEXT_EPISODE_CLICK_COOLDOWN_MS = 5000;
-const ANIME_SEASON_PLAYBACK_CACHE_VERSION = 12;
 
 function clamp(v: number) {
   return Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0;
@@ -101,14 +94,6 @@ export function VideoPlayer({ content, initialSeason, initialEpisode }: VideoPla
   const iframePlaybackStartedRef = useRef(false);
   const iframeRespondedRef = useRef(false);
   const { settings } = useAppSettings();
-  const { isAuthenticated } = useConvexAuth();
-
-  const syncAnimeSeasonPlaybackMeta = useAction(
-    api.domains.seasons.seasonSync.syncAnimeSeasonPlaybackMeta
-  );
-  const clearAniListSeasonMappings = useAction(
-    api.domains.seasons.seasonSync.clearAniListSeasonMappings
-  );
   const updateProgress = useUpdateProgress();
   const watchState = useGetProgress(content._id);
   const animeContent = isAnimeProviderContent(content);
@@ -122,9 +107,6 @@ export function VideoPlayer({ content, initialSeason, initialEpisode }: VideoPla
   const [playbackPositionSeconds, setPlaybackPositionSeconds] = useState(0);
   const [introDbEndTimeSeconds, setIntroDbEndTimeSeconds] = useState<number | null>(null);
   const [autoProviderStatus, setAutoProviderStatus] = useState<string | null>(null);
-  const [clearingAniListMappings, setClearingAniListMappings] = useState(false);
-  const [aniListMaintenanceMessage, setAniListMaintenanceMessage] = useState("");
-  const [showAniListMappingPanel, setShowAniListMappingPanel] = useState(false);
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [animeWatchOrder, setAnimeWatchOrder] = useState<AniListWatchOrderItem[]>([]);
   const [watchOrderPrompt, setWatchOrderPrompt] = useState<AniListWatchOrderItem | null>(null);
@@ -133,10 +115,7 @@ export function VideoPlayer({ content, initialSeason, initialEpisode }: VideoPla
     season: number;
     episodes: number[];
   } | null>(null);
-  const [animeSeasonReloadKey, setAnimeSeasonReloadKey] = useState(0);
-  const [aniListUnavailableMessage, setAniListUnavailableMessage] = useState<string | null>(null);
-  const animeSeasonSyncingRef = useRef<Set<string>>(new Set());
-  const animeSeasonFailedRef = useRef<Set<string>>(new Set());
+  const [aniListNoticeDismissed, setAniListNoticeDismissed] = useState(false);
 
   const tvTargetRef = useRef({
     season: initialSeason ?? 1,
@@ -174,62 +153,23 @@ export function VideoPlayer({ content, initialSeason, initialEpisode }: VideoPla
           anilistEpisodeMappings: undefined
         } satisfies PlaybackSeasonMeta)
       : null;
-  const animeSeasonKey =
-    animeContent && content.type === "tv" ? `${content._id}:${tvTarget.season}` : null;
-  const animeSeasonSyncAttemptedRef = useRef(new Set<string>());
-  const animeMappingsClearedRef = useRef(new Set<string>());
-
-  const clearCurrentAnimeMappings = async () => {
-    if (!isAuthenticated || !animeContent || content.type !== "tv") return;
-    if (
-      !window.confirm(
-        `Clear cached AniList season mappings for ${content.title}? Automatic remapping will stay paused until you leave this playback session.`
-      )
-    ) {
-      return;
-    }
-    setClearingAniListMappings(true);
-    setAniListMaintenanceMessage("");
-    try {
-      const deleted = await clearAniListSeasonMappings({ contentId: content._id });
-      animeMappingsClearedRef.current.add(content._id);
-      setAnimeSeasonReloadKey((value) => value + 1);
-      setAniListMaintenanceMessage(
-        `Cleared ${deleted} episode mappings for ${content.title}. Automatic remapping is paused for this playback session.`
-      );
-    } catch (error) {
-      setAniListMaintenanceMessage(
-        error instanceof Error ? error.message : "Could not clear this anime's mappings."
-      );
-    } finally {
-      setClearingAniListMappings(false);
-    }
-  };
-  const animeSeasonData = useOneShotConvexQuery<PlaybackSeasonMeta | null>(
-    !!animeSeasonKey && !hasPendingInitialTvTarget,
-    (convex) =>
-      convex
-        .query(api.domains.seasons.seasons.getSeasonPlaybackMeta, {
-          contentId: content._id,
-          seasonNumber: tvTarget.season,
-          episodeNumber: tvTarget.episode
-        })
-        .catch(() => null),
-    [content._id, tvTarget.season, tvTarget.episode, animeSeasonReloadKey],
-    animeSeasonKey ? [animeSeasonKey, tvTarget.episode] : undefined,
-    animeSeasonKey
-      ? `animeSeasonPlayback:v${ANIME_SEASON_PLAYBACK_CACHE_VERSION}:${animeSeasonKey}:${tvTarget.episode}:${animeSeasonReloadKey}`
-      : undefined
+  const needsAnimeSeason = animeContent && content.type === "tv";
+  const { season: animeSeason, unavailable: aniListUnavailable } = useAnimeSeason(
+    content,
+    tvTarget.season,
+    needsAnimeSeason && !hasPendingInitialTvTarget
   );
-  const matchingAnimeSeasonData =
-    animeSeasonData === null || animeSeasonData?.seasonNumber === tvTarget.season
-      ? animeSeasonData
-      : undefined;
-  const hasCurrentAnimeEpisodeMapping =
-    matchingAnimeSeasonData?.anilistEpisodeMappings?.some(
-      (mapping) => mapping.episodeNumber === tvTarget.episode
-    ) ?? false;
-  const currentSeasonData = matchingAnimeSeasonData ?? clientSeasonData;
+  const animeSeasonData = useMemo((): PlaybackSeasonMeta | null => {
+    if (!animeSeason) return null;
+    const { mappings, ...season } = animeSeason;
+    const mapping = mappings.find((item) => item.episodeNumber === tvTarget.episode);
+    return {
+      ...season,
+      anilistId: mapping?.anilistId ?? season.anilistId,
+      anilistEpisodeMappings: mapping ? [mapping] : undefined
+    };
+  }, [animeSeason, tvTarget.episode]);
+  const currentSeasonData = animeSeasonData ?? clientSeasonData;
   useEffect(() => {
     if (!animeContent || !settings.showFillerEpisodes || content.type !== "tv") return;
     const anilistId =
@@ -246,55 +186,8 @@ export function VideoPlayer({ content, initialSeason, initialEpisode }: VideoPla
     tvTarget.episode,
     tvTarget.season
   ]);
-  useEffect(() => {
-    if (!animeSeasonKey || matchingAnimeSeasonData === undefined) return;
-    console.info("[Anime playback] Loaded AniList season mapping", {
-      tmdbId: content.tmdbId,
-      title: content.title,
-      season: tvTarget.season,
-      episode: tvTarget.episode,
-      anilistId: matchingAnimeSeasonData?.anilistId,
-      episodeMappings: matchingAnimeSeasonData?.anilistEpisodeMappings
-    });
-  }, [
-    animeSeasonKey,
-    content.title,
-    content.tmdbId,
-    matchingAnimeSeasonData,
-    tvTarget.episode,
-    tvTarget.season
-  ]);
   const currentSeasonEpisodeCount = currentSeasonData?.episodeCount;
-  const waitingForAnimeSeasonMetadata =
-    !!animeSeasonKey &&
-    !animeMappingsClearedRef.current.has(content._id) &&
-    !animeSeasonFailedRef.current.has(animeSeasonKey) &&
-    (matchingAnimeSeasonData === undefined ||
-      !hasCurrentAnimeEpisodeMapping ||
-      shouldWaitForAnimeSeasonMetadata({
-        contentType: content.type,
-        isAnime: animeContent,
-        seasonNumber: tvTarget.season,
-        currentSeasonData: matchingAnimeSeasonData
-      }) ||
-      animeSeasonSyncingRef.current.has(animeSeasonKey));
-
-  useEffect(() => {
-    if (
-      !animeSeasonKey ||
-      !waitingForAnimeSeasonMetadata ||
-      animeSeasonFailedRef.current.has(animeSeasonKey)
-    ) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      animeSeasonFailedRef.current.add(animeSeasonKey);
-      setAnimeSeasonReloadKey((value) => value + 1);
-    }, 8000);
-
-    return () => window.clearTimeout(timeoutId);
-  }, [animeSeasonKey, waitingForAnimeSeasonMetadata]);
+  const waitingForAnimeSeasonMetadata = needsAnimeSeason && animeSeason === undefined;
 
   const session = usePlaybackSession({
     content,
@@ -336,54 +229,6 @@ export function VideoPlayer({ content, initialSeason, initialEpisode }: VideoPla
   useEffect(() => {
     loadedTvRef.current = session.loadedTarget;
   }, [session.loadedTarget]);
-
-  useEffect(() => {
-    if (!animeSeasonKey || !content.tmdbId || hasPendingInitialTvTarget) return;
-    if (animeMappingsClearedRef.current.has(content._id)) return;
-    if (animeSeasonData === undefined || hasCurrentAnimeEpisodeMapping) return;
-    if (animeSeasonSyncingRef.current.has(animeSeasonKey)) return;
-    if (animeSeasonSyncAttemptedRef.current.has(animeSeasonKey)) return;
-
-    animeSeasonSyncAttemptedRef.current.add(animeSeasonKey);
-    animeSeasonSyncingRef.current.add(animeSeasonKey);
-    void syncAnimeSeasonPlaybackMeta({
-      contentId: content._id,
-      tmdbId: content.tmdbId,
-      title: content.title,
-      seasonNumber: tvTarget.season
-    })
-      .then((result) => {
-        if (result && "status" in result && result.status === "anilist-unavailable") {
-          animeSeasonFailedRef.current.add(animeSeasonKey);
-          setAniListUnavailableMessage(
-            "AniList is temporarily unavailable, so anime episode matching may be limited. Please wait until AniList is back online, then try again."
-          );
-          setAnimeSeasonReloadKey((value) => value + 1);
-          return;
-        }
-        if (!result) {
-          animeSeasonFailedRef.current.add(animeSeasonKey);
-        }
-        setAnimeSeasonReloadKey((value) => value + 1);
-      })
-      .catch(() => {
-        animeSeasonFailedRef.current.add(animeSeasonKey);
-        setAnimeSeasonReloadKey((value) => value + 1);
-      })
-      .finally(() => {
-        animeSeasonSyncingRef.current.delete(animeSeasonKey);
-      });
-  }, [
-    animeSeasonData,
-    animeSeasonKey,
-    content._id,
-    content.tmdbId,
-    content.title,
-    hasCurrentAnimeEpisodeMapping,
-    hasPendingInitialTvTarget,
-    syncAnimeSeasonPlaybackMeta,
-    tvTarget.season
-  ]);
 
   useEffect(() => {
     historyInitRef.current = false;
@@ -824,21 +669,18 @@ export function VideoPlayer({ content, initialSeason, initialEpisode }: VideoPla
   };
   const aniListUnavailableDialog = (
     <Dialog
-      open={aniListUnavailableMessage !== null}
-      onOpenChange={(open) => {
-        if (!open) setAniListUnavailableMessage(null);
-      }}
+      open={aniListUnavailable && !aniListNoticeDismissed}
+      onOpenChange={(open) => setAniListNoticeDismissed(!open)}
     >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>AniList is temporarily unavailable</DialogTitle>
           <DialogDescription>
-            {aniListUnavailableMessage ??
-              "Anime episode matching may be limited until AniList is back online. Please wait until AniList is back online, then try again."}
+            Some anime episodes may not match correctly until AniList is back online.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button type="button" onClick={() => setAniListUnavailableMessage(null)}>
+          <Button type="button" onClick={() => setAniListNoticeDismissed(true)}>
             OK
           </Button>
         </DialogFooter>
@@ -954,60 +796,6 @@ export function VideoPlayer({ content, initialSeason, initialEpisode }: VideoPla
     <div className="h-dvh w-screen bg-background flex flex-col overflow-x-hidden overflow-y-auto">
       {aniListUnavailableDialog}
       {animeWatchOrderDialog}
-      {settings.devMode && animeContent && content.type === "tv" ? (
-        <div className="absolute left-3 top-1/2 z-[60] -translate-y-1/2 sm:left-5">
-          <Popover open={showAniListMappingPanel} onOpenChange={setShowAniListMappingPanel}>
-            <PopoverTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  aria-label="Open AniList mapping tools"
-                  title="AniList mapping tools"
-                  className="border-border/70 bg-background/90 shadow-lg"
-                >
-                  <Bug className="h-5 w-5" />
-                </Button>
-              }
-            />
-            <PopoverContent
-              side="right"
-              align="center"
-              sideOffset={8}
-              className="w-72 rounded-xl border-border/70 bg-card/95 p-4 shadow-xl"
-            >
-              <div className="space-y-3">
-                <div>
-                  <p className="text-sm font-semibold text-foreground">AniList mappings</p>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    Clear cached AniList IDs for {content.title}. Automatic remapping stays paused
-                    for this playback session. This action is limited to once every 12 hours.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full rounded-lg"
-                  disabled={!isAuthenticated || clearingAniListMappings}
-                  onClick={clearCurrentAnimeMappings}
-                  title={isAuthenticated ? undefined : "Sign in to clear mappings"}
-                >
-                  {clearingAniListMappings ? "Clearing…" : "Clear this anime's mappings"}
-                </Button>
-                {!isAuthenticated ? (
-                  <p className="text-xs text-muted-foreground">Sign in to use this tool.</p>
-                ) : null}
-                {aniListMaintenanceMessage ? (
-                  <p className="text-xs text-muted-foreground" role="status">
-                    {aniListMaintenanceMessage}
-                  </p>
-                ) : null}
-              </div>
-            </PopoverContent>
-          </Popover>
-        </div>
-      ) : null}
       {!useCustomPlayer && (
         <div className="z-10 flex-none border-b border-border/65 bg-background/88 transition-all duration-300">
           <div className="flex items-center justify-between gap-3 px-3 py-3 sm:px-4">

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CalendarDays, ChevronDown, Info, LoaderCircle } from "lucide-react";
+import { CalendarDays, Info, LoaderCircle } from "lucide-react";
 import { Button } from "@fishy/ui";
 import type { AnimeReleaseScheduleEntry } from "@fishy/providers/anime";
 import type { BookmarkGridItem } from "@content/contentMetadata";
@@ -205,16 +205,10 @@ function isAnimeCurrentlyOrPreviouslyAiring(status: string | null | undefined) {
 
 export function BookmarkReleaseSection({
   items,
-  onPlay,
-  canLoadMore,
-  isLoadingMore,
-  onLoadMore
+  onPlay
 }: {
   items: BookmarkGridItem[];
   onPlay: PlayHandler;
-  canLoadMore: boolean;
-  isLoadingMore: boolean;
-  onLoadMore: () => void;
 }) {
   const shows = useMemo(() => items.filter((item) => item.type === "tv"), [items]);
   const selected = shows.slice(0, MAX_ANIME_SCHEDULE_TITLES).map((item) => ({
@@ -321,17 +315,6 @@ export function BookmarkReleaseSection({
         <p className="text-xs text-muted-foreground">
           Anime schedules check the first {MAX_ANIME_SCHEDULE_TITLES} saved shows.
         </p>
-      )}
-      {canLoadMore && (
-        <Button
-          variant="secondary"
-          className="w-full rounded-lg"
-          disabled={isLoadingMore}
-          onClick={onLoadMore}
-        >
-          <ChevronDown className="mr-2 h-4 w-4" />
-          {isLoadingMore ? "Loading…" : "Load more saved shows"}
-        </Button>
       )}
     </section>
   );

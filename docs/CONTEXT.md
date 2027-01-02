@@ -26,7 +26,7 @@ Use these terms when describing code and tests.
 
 **Watch history** is the viewer's recorded playback state, including completion and episode position.
 
-**Watch progress** is the position and duration written during playback. Convex stores the signed-in copy; local storage stores device-only preferences and caches.
+**Watch progress** is the position and duration written during playback. It is kept in browser storage.
 
 ## Ownership rule
 

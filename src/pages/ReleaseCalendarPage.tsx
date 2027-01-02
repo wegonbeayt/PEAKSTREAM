@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CalendarDays, Check, ChevronDown, Languages, LoaderCircle, Search } from "lucide-react";
+import { CalendarDays, Check, Languages, LoaderCircle, Search } from "lucide-react";
 import { Button, Input } from "@fishy/ui";
 import { Header } from "@/ui/components/Header";
 import { EmptyState, PageHeader, SegmentedControl } from "@/ui/components/UXPrimitives";
-import { useBookmarkPagination } from "@/features/library/useBookmark";
+import { useBookmarks } from "@/features/library/useBookmark";
 import { useContentDetail } from "@/features/catalog/queries/useContent";
 import { BookmarkReleaseSection } from "@/features/library/BookmarkReleaseSection";
 import { createPlayHandler } from "@/shared/navigation/watchNavigation";
@@ -271,11 +271,12 @@ export function ReleaseCalendarPage() {
     noIndex: true
   });
   const [searchQuery, setSearchQuery] = useState("");
-  const { items, canLoadMore, isLoadingMore, loadMore } = useBookmarkPagination(
-    undefined,
-    searchQuery
-  );
-  const shows = useMemo(() => (items ?? []).filter((item) => item.type === "tv"), [items]);
+  const bookmarks = useBookmarks();
+  const items = useMemo(() => {
+    const term = searchQuery.trim().toLowerCase();
+    return bookmarks.filter((item) => item.title.toLowerCase().includes(term));
+  }, [bookmarks, searchQuery]);
+  const shows = useMemo(() => items.filter((item) => item.type === "tv"), [items]);
   const [mode, setMode] = useState<"coming-up" | "calendar">("calendar");
   const [selectedIds, setSelectedIds] = useState<Set<ContentId>>(() => new Set());
   const [releaseFilter, setReleaseFilter] = useState<ReleaseFilter>("all");
@@ -284,7 +285,6 @@ export function ReleaseCalendarPage() {
   const [animeError, setAnimeError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!items) return;
     setSelectedIds((current) => {
       if (current.size === 0) return current;
       const valid = new Set(items.map((item) => item._id));
@@ -423,17 +423,10 @@ export function ReleaseCalendarPage() {
         </div>
 
         {mode === "coming-up" ? (
-          items === undefined ? (
-            <p className="flex items-center gap-2 rounded-xl border border-border/65 bg-card/55 p-6 text-sm text-muted-foreground">
-              <LoaderCircle className="h-4 w-4 animate-spin" /> Loading your Watchlist…
-            </p>
-          ) : shows.length > 0 ? (
+          shows.length > 0 ? (
             <BookmarkReleaseSection
               items={shows}
               onPlay={handlePlay}
-              canLoadMore={canLoadMore}
-              isLoadingMore={isLoadingMore}
-              onLoadMore={() => loadMore()}
             />
           ) : (
             <EmptyState
@@ -441,10 +434,6 @@ export function ReleaseCalendarPage() {
               action={<Button onClick={() => navigate("/bookmark")}>Browse Watchlist</Button>}
             />
           )
-        ) : items === undefined ? (
-          <div className="flex items-center gap-3 rounded-xl border border-border/65 bg-card/55 p-6 text-muted-foreground">
-            <LoaderCircle className="h-5 w-5 animate-spin" /> Loading your Watchlist…
-          </div>
         ) : shows.length === 0 && !searchQuery.trim() ? (
           <EmptyState
             title="No saved series yet"
@@ -515,17 +504,6 @@ export function ReleaseCalendarPage() {
                     </Button>
                   );
                 })}
-                {canLoadMore && (
-                  <Button
-                    variant="secondary"
-                    className="w-full rounded-lg"
-                    disabled={isLoadingMore}
-                    onClick={() => loadMore()}
-                  >
-                    <ChevronDown className="mr-2 h-4 w-4" />
-                    {isLoadingMore ? "Loading…" : "Load more titles"}
-                  </Button>
-                )}
               </div>
             </section>
 

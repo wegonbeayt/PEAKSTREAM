@@ -1,8 +1,6 @@
 import { getLocalStorageItem, setLocalStorageItem } from "@/shared/storage/browserStorage";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { useUser } from "@clerk/react";
-import { useConvex, useConvexAuth, useQuery } from "convex/react";
-import { api } from "../../../../convex/_generated/api";
+import { useBookmarks } from "@/features/library/useBookmark";
 import { useContinueWatching, useMyWatchHistory } from "@/features/library/useWatchHistory";
 import { useRecommendationFolderScope } from "@/features/catalog/recommendationFolderScope";
 import type { ContentCard, ContentFeatured, ContentPlayback } from "@content/contentMetadata";
@@ -965,93 +963,17 @@ export function useAnimeBrowseContent(
   };
 }
 
-type RecommendationSeedRow = { tmdbId?: string; type: TMDBMediaType; genre?: string[] };
-const recommendationSeedCache = new Map<string, RecommendationSeedRow[]>();
-const recommendationSeedRequests = new Map<string, Promise<RecommendationSeedRow[]>>();
-const RECOMMENDATION_SEED_CACHE = "fishystream:catalog:recommendation-seeds";
-
-function readRecommendationSeedCache(key: string): RecommendationSeedRow[] | undefined {
-  const memory = recommendationSeedCache.get(key);
-  if (memory) return memory;
-  try {
-    const stored: unknown = JSON.parse(
-      getLocalStorageItem(`${RECOMMENDATION_SEED_CACHE}:${key}`) ?? "null"
-    );
-    if (!Array.isArray(stored)) return undefined;
-    const seeds = stored.filter(
-      (item): item is RecommendationSeedRow =>
-        !!item &&
-        typeof item === "object" &&
-        (item.type === "movie" || item.type === "tv") &&
-        (item.tmdbId === undefined || typeof item.tmdbId === "string") &&
-        (item.genre === undefined ||
-          (Array.isArray(item.genre) &&
-            item.genre.every((genre: unknown) => typeof genre === "string")))
-    );
-    recommendationSeedCache.set(key, seeds);
-    return seeds;
-  } catch {
-    return undefined;
-  }
-}
+const MAX_BOOKMARK_SEEDS = 45;
 
 export function usePersonalizedRecommendationSeed(enabled = true, refreshSeed = 0) {
   const history = useMyWatchHistory();
   const continueWatching = useContinueWatching(enabled, 20);
-  const { user } = useUser();
-  const { isAuthenticated } = useConvexAuth();
-  const convex = useConvex();
-  const { scope } = useRecommendationFolderScope(user?.id ?? "guest");
-  const seedCacheKey = `${user?.id ?? "guest"}:${scope.folder ?? "*"}`;
-  const [bookmarkSeeds, setBookmarkSeeds] = useState<RecommendationSeedRow[]>(
-    () => readRecommendationSeedCache(seedCacheKey) ?? []
-  );
-  const [seedsLoaded, setSeedsLoaded] = useState(() => !!readRecommendationSeedCache(seedCacheKey));
-  useEffect(() => {
-    if (!enabled || !user || !isAuthenticated) {
-      setBookmarkSeeds([]);
-      setSeedsLoaded(true);
-      return;
-    }
-    const cached = readRecommendationSeedCache(seedCacheKey);
-    if (refreshSeed === 0 && cached) {
-      setBookmarkSeeds(cached);
-      setSeedsLoaded(true);
-      return;
-    }
-    let active = true;
-    if (!cached) setSeedsLoaded(false);
-    const requestKey = `${seedCacheKey}:${refreshSeed}`;
-    let request = recommendationSeedRequests.get(requestKey);
-    if (!request) {
-      request = convex
-        .query(api.domains.bookmark.bookmark.listRecommendationSeeds, {
-          ...(scope.folder ? { folder: scope.folder } : {})
-        })
-        .finally(() => recommendationSeedRequests.delete(requestKey));
-      recommendationSeedRequests.set(requestKey, request);
-    }
-    void request
-      .then((seeds) => {
-        recommendationSeedCache.set(seedCacheKey, seeds);
-        setLocalStorageItem(`${RECOMMENDATION_SEED_CACHE}:${seedCacheKey}`, JSON.stringify(seeds));
-        if (active) {
-          setBookmarkSeeds(seeds);
-          setSeedsLoaded(true);
-        }
-      })
-      .catch(() => {
-        if (active) setSeedsLoaded(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [convex, enabled, isAuthenticated, refreshSeed, scope.folder, seedCacheKey, user]);
+  const bookmarks = useBookmarks();
+  const { scope } = useRecommendationFolderScope();
   return useMemo(() => {
-    if (enabled && user && !seedsLoaded) {
-      return { tmdbSeeds: [], preferredType: "movie" as TMDBMediaType, genres: [] };
-    }
-    const bookmark = bookmarkSeeds;
+    const bookmark = bookmarks
+      .filter((item) => scope.folder === null || item.bookmarkFolder?.trim() === scope.folder)
+      .slice(0, MAX_BOOKMARK_SEEDS);
     const weights = new Map<string, number>();
     const genres = new Map<string, number>();
     const seeds = new Map<string, RecommendationSeed>();
@@ -1083,14 +1005,14 @@ export function usePersonalizedRecommendationSeed(enabled = true, refreshSeed = 
     };
     const shuffledBookmark = shuffleWithSeed(bookmark, refreshSeed * 7919 + 17);
     if (scope.folder === null)
-      shuffleWithSeed(continueWatching ?? [], refreshSeed * 6151 + 31)
+      shuffleWithSeed(continueWatching, refreshSeed * 6151 + 31)
         .slice(0, 24)
         .forEach((item, index) => add(item, Math.max(0.5, 1 - index * 0.05), "continue"));
     shuffledBookmark
       .slice(0, 20)
       .forEach((item, index) => add(item, 7 * Math.max(0.3, 1 - index * 0.02), "bookmark"));
     if (scope.folder === null)
-      shuffleWithSeed(history ?? [], refreshSeed * 4513 + 47)
+      shuffleWithSeed(history, refreshSeed * 4513 + 47)
         .slice(0, 48)
         .forEach((item, index) => add(item, Math.max(0.1, 1 - index * 0.01), "history"));
     const ordered = [...seeds.entries()]
@@ -1110,7 +1032,7 @@ export function usePersonalizedRecommendationSeed(enabled = true, refreshSeed = 
         .slice(0, 8)
         .map(([genre]) => genre)
     };
-  }, [continueWatching, enabled, history, refreshSeed, scope, user, bookmarkSeeds, seedsLoaded]);
+  }, [bookmarks, continueWatching, history, refreshSeed, scope]);
 }
 
 const REC_CACHE = "fishystream:catalog:recommendations";

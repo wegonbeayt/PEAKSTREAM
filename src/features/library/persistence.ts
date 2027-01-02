@@ -3,64 +3,92 @@ import {
   getBookmarkIds,
   getBookmarkSnapshots,
   setBookmarkIds,
-  setBookmarkSnapshots
+  setBookmarkSnapshots,
+  type LocalContentSnapshot
 } from "@/shared/storage/viewerStateStorage";
 
-export const guestBookmarkPersistence = {
-  setStatus(contentId: ContentId, status?: BookmarkStatusState): void {
-    const snapshots = getBookmarkSnapshots();
-    const snapshot = snapshots[contentId];
-    if (!snapshot) return;
-    if (status?.value || status?.season !== undefined) {
-      snapshots[contentId] = { ...snapshot, bookmarkStatus: status };
-    } else {
-      const { bookmarkStatus: _previous, ...rest } = snapshot;
-      snapshots[contentId] = rest;
-    }
-    setBookmarkSnapshots(snapshots);
-  },
-  setFolder(contentId: ContentId, folder?: string): void {
-    const snapshots = getBookmarkSnapshots();
-    const snapshot = snapshots[contentId];
-    if (!snapshot) return;
-    if (snapshot.bookmarkFolder === folder) return;
-    snapshots[contentId] = { ...snapshot, bookmarkFolder: folder };
-    setBookmarkSnapshots(snapshots);
-    const ids = getBookmarkIds();
-    setBookmarkIds([...ids.filter((id) => id !== contentId), contentId]);
+function editSnapshots(edit: (snapshots: Record<string, LocalContentSnapshot>) => void) {
+  const snapshots = getBookmarkSnapshots();
+  edit(snapshots);
+  setBookmarkSnapshots(snapshots);
+}
+
+function moveToNewest(contentIds: readonly ContentId[]) {
+  const moved = new Set(contentIds);
+  setBookmarkIds([...getBookmarkIds().filter((id) => !moved.has(id)), ...contentIds]);
+}
+
+/** The viewer's saved titles. They live in this browser and nowhere else. */
+export const bookmarkStore = {
+  save(contentId: ContentId, snapshot: LocalContentSnapshot): void {
+    editSnapshots((snapshots) => {
+      snapshots[contentId] = snapshot;
+    });
+    moveToNewest([contentId]);
   },
   removeMany(contentIds: readonly ContentId[]): void {
     const removed = new Set(contentIds);
-    const snapshots = getBookmarkSnapshots();
-    for (const contentId of removed) delete snapshots[contentId];
-    setBookmarkSnapshots(snapshots);
+    editSnapshots((snapshots) => {
+      for (const contentId of removed) delete snapshots[contentId];
+    });
     setBookmarkIds(getBookmarkIds().filter((id) => !removed.has(id)));
   },
-  setFolderMany(contentIds: readonly ContentId[], folder?: string): void {
-    const requested = new Set(contentIds);
-    const snapshots = getBookmarkSnapshots();
-    const moved: ContentId[] = [];
-    for (const contentId of requested) {
+  /** Adds details for a saved title that has none yet, without changing its position. */
+  describe(contentId: ContentId, snapshot: LocalContentSnapshot): void {
+    editSnapshots((snapshots) => {
+      snapshots[contentId] ??= snapshot;
+    });
+  },
+  setAnimeIds(contentId: ContentId, source: LocalContentSnapshot): void {
+    editSnapshots((snapshots) => {
       const snapshot = snapshots[contentId];
-      if (snapshot && snapshot.bookmarkFolder !== folder) {
+      if (!snapshot) return;
+      snapshots[contentId] = {
+        ...snapshot,
+        animeIds: source.animeIds,
+        isAnime: source.isAnime ?? snapshot.isAnime
+      };
+    });
+  },
+  setStatus(contentId: ContentId, status?: BookmarkStatusState): void {
+    editSnapshots((snapshots) => {
+      const snapshot = snapshots[contentId];
+      if (!snapshot) return;
+      const { bookmarkStatus: _previous, ...rest } = snapshot;
+      snapshots[contentId] =
+        status?.value || status?.season !== undefined ? { ...rest, bookmarkStatus: status } : rest;
+    });
+  },
+  setFolderMany(contentIds: readonly ContentId[], folder?: string): void {
+    const moved: ContentId[] = [];
+    editSnapshots((snapshots) => {
+      for (const contentId of new Set(contentIds)) {
+        const snapshot = snapshots[contentId];
+        if (!snapshot || snapshot.bookmarkFolder === folder) continue;
         snapshots[contentId] = { ...snapshot, bookmarkFolder: folder };
         moved.push(contentId);
       }
-    }
-    setBookmarkSnapshots(snapshots);
-    if (moved.length > 0) {
-      const ids = getBookmarkIds();
-      setBookmarkIds([...ids.filter((id) => !requested.has(id)), ...moved]);
-    }
+    });
+    if (moved.length > 0) moveToNewest(moved);
+  },
+  /** Renames a folder, or moves its titles to Unsorted when there is no new name. */
+  replaceFolder(from: string, to?: string): void {
+    editSnapshots((snapshots) => {
+      for (const [contentId, snapshot] of Object.entries(snapshots)) {
+        if (snapshot.bookmarkFolder?.trim() === from) {
+          snapshots[contentId] = { ...snapshot, bookmarkFolder: to };
+        }
+      }
+    });
   }
 };
 
-export function listGuestBookmark(): BookmarkGridItem[] {
+export function listSavedTitles(): BookmarkGridItem[] {
   const snapshots = getBookmarkSnapshots();
   return getBookmarkIds()
-    .map<BookmarkGridItem | null>((id) => {
+    .flatMap<BookmarkGridItem>((id) => {
       const snapshot = snapshots[id];
-      if (!snapshot) return null;
+      if (!snapshot) return [];
       return {
         _id: id,
         title: snapshot.title,
@@ -76,6 +104,5 @@ export function listGuestBookmark(): BookmarkGridItem[] {
         animeIds: snapshot.animeIds
       };
     })
-    .filter((item): item is BookmarkGridItem => item !== null)
     .reverse();
 }

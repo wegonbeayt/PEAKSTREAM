@@ -12,6 +12,14 @@ export function setLocalStorageItem(key: string, value: string): void {
   } catch {}
 }
 
+export function listLocalStorageKeys(prefix: string): string[] {
+  try {
+    return Object.keys(localStorage).filter((key) => key.startsWith(prefix));
+  } catch {
+    return [];
+  }
+}
+
 export function removeLocalStorageItemsByPrefix(prefixes: readonly string[]): void {
   try {
     for (let index = localStorage.length - 1; index >= 0; index -= 1) {

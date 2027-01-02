@@ -188,7 +188,6 @@ function fishyReleaseScheduleApiPlugin(
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  const convexSiteUrl = env.VITE_CONVEX_SITE_URL;
   return {
     plugins: [
       fishyProvidersPlugin(),
@@ -231,11 +230,9 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id) {
             if (id.includes("node_modules")) {
-              if (id.includes("@clerk")) return "vendor-clerk";
               if (id.includes("@radix-ui")) return "vendor-ui";
               if (id.includes("hls.js")) return "vendor-hls";
               if (id.includes("/node_modules/artplayer/")) return "vendor-artplayer";
-              if (id.includes("convex")) return "vendor-convex";
               if (id.includes("react-router")) return "vendor-router";
               if (id.includes("react") || id.includes("react-dom")) return "vendor-react";
               if (id.includes("@capacitor")) return "vendor-capacitor";
@@ -254,11 +251,6 @@ export default defineConfig(({ mode }) => {
             Origin: "https://www.imdb.com",
             Referer: "https://www.imdb.com/"
           }
-        },
-        "/api": {
-          target: convexSiteUrl,
-          changeOrigin: true,
-          secure: true
         }
       }
     }

@@ -1,10 +1,9 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Sparkles, RefreshCw, Folder, Check, SlidersHorizontal } from "lucide-react";
 import { MovieCard } from "@/ui/components/MovieCard";
 import { EmptyState, GridSkeleton, PageHeader, SectionHeading, SegmentedControl } from "@/ui/components/UXPrimitives";
-import { useBookmarkSummary } from "@/features/library/useBookmark";
-import { useUser } from "@clerk/react";
+import { useBookmarkFolders } from "@/features/library/useBookmark";
 import { useRecommendations } from "@/features/catalog/queries/useContent";
 import { useRecommendationFolderScope } from "@/features/catalog/recommendationFolderScope";
 import { createPlayHandler, type PlayHandler } from "@/shared/navigation/watchNavigation";
@@ -35,28 +34,13 @@ export function RecommendationsSection({
   showFolderFilter = true
 }: RecommendationsSectionProps) {
   const navigate = useNavigate();
-  const { isSignedIn, user } = useUser();
   const [typeFilter, setTypeFilter] = useState<"all" | "movie" | "tv">("all");
   const [refreshSeed, setRefreshSeed] = useState(0);
   const pendingScrollY = useRef<number | null>(null);
   const refreshStarted = useRef(false);
-  const bookmarkSummary = useBookmarkSummary();
-  const { scope: folderScope, setScope: setFolderScope } = useRecommendationFolderScope(
-    user?.id ?? "guest"
-  );
-  const folderOptions = useMemo(
-    () =>
-      Array.from(new Set(bookmarkSummary?.folders.map((folder) => folder.name) ?? [])).sort(
-        (a, b) => a.localeCompare(b)
-      ),
-    [bookmarkSummary]
-  );
-  const { recommendations, isLoading } = useRecommendations(
-    limit,
-    typeFilter,
-    refreshSeed,
-    !!isSignedIn
-  );
+  const folderOptions = useBookmarkFolders();
+  const { scope: folderScope, setScope: setFolderScope } = useRecommendationFolderScope();
+  const { recommendations, isLoading } = useRecommendations(limit, typeFilter, refreshSeed);
   useLayoutEffect(() => {
     if (pendingScrollY.current === null) return;
     if (isLoading) {
