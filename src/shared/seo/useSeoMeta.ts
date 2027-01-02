@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 
 const SITE_NAME = "PeakStream";
-const SITE_URL = "https://fishystream-app.pages.dev";
-const DEFAULT_IMAGE = `${SITE_URL}/icons/pwa-512x512.png`;
+const SITE_URL = "https://peakstreamtv.vercel.app";
+const DEFAULT_IMAGE = `${SITE_URL}/share-card.png`;
 
 interface SeoMetaOptions {
   /** Page name shown after the site name. Leave out on the home page. */

@@ -1,6 +1,6 @@
 # PeakStream
 
-Live Url: https://fishystream-app.pages.dev
+Live Url: https://peakstreamtv.vercel.app
 
 A free and open-source streaming platform for streaming movies and TV shows and anime.
 

@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://fishystream-app.pages.dev/home</loc>
+    <loc>https://peakstreamtv.vercel.app/home</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://fishystream-app.pages.dev/movies</loc>
+    <loc>https://peakstreamtv.vercel.app/movies</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://fishystream-app.pages.dev/tv-shows</loc>
+    <loc>https://peakstreamtv.vercel.app/tv-shows</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://fishystream-app.pages.dev/anime</loc>
+    <loc>https://peakstreamtv.vercel.app/anime</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://fishystream-app.pages.dev/best</loc>
+    <loc>https://peakstreamtv.vercel.app/best</loc>
     <changefreq>weekly</changefreq>
     <priority>0.2</priority>
   </url>

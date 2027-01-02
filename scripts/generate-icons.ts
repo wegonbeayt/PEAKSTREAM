@@ -1,6 +1,7 @@
 /**
  * generate-icons.ts
- * Converts public/logo.svg into all required app icons.
+ * Converts public/logo.svg into all required app icons, and scripts/share-card.svg
+ * into the image shown when a link to the site is shared.
  *
  * Usage:  bun scripts/generate-icons.ts
  */
@@ -104,5 +105,7 @@ for (const icon of icons) {
   await generateIcon(icon);
 }
 await generateFavicon();
+await sharp(`${root}/scripts/share-card.svg`).png().toFile(`${root}/public/share-card.png`);
+console.log("public/share-card.png  (1200×630)");
 
 console.log("\nDone.");
