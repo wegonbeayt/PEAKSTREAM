@@ -37,6 +37,9 @@ import {
 } from "./model/playbackState";
 
 type UpdateProgress = ReturnType<typeof useUpdateProgress>;
+
+const escapeAttribute = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+
 export type ProviderIdType = "anilist" | "mal";
 
 export interface PlaybackEvent {
@@ -506,7 +509,7 @@ export function usePlaybackSession({
 
   const iframeSrcDoc =
     iframeReferrerPolicy === "no-referrer" && embedUrl
-      ? `<!doctype html><html><head><meta name="referrer" content="no-referrer"></head><body><script>location.replace(${JSON.stringify(embedUrl)})<\/script></body></html>`
+      ? `<!doctype html><html><head><meta name="referrer" content="no-referrer"><meta http-equiv="refresh" content="0;url=${escapeAttribute(embedUrl)}"></head></html>`
       : undefined;
 
   const getEpisodeEmbedUrl = useCallback(
