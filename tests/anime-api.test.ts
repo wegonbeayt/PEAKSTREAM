@@ -4,7 +4,7 @@ import {
   JIKAN_ANIME_GENRES,
   KITSU_ANIME_GENRES
 } from "../src/shared/config/mediaGenres";
-import { GET } from "./anime";
+import { GET } from "../api/anime";
 
 const SITE = "https://peakstream.example/api/anime";
 const upstream = vi.fn<typeof fetch>();

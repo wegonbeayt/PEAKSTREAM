@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { onRequest } from "./[[path]]";
+import { onRequest } from "../functions/api/[[path]]";
 
 const upstream = vi.fn<typeof fetch>();
 let visitor = 0;
