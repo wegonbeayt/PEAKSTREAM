@@ -954,6 +954,8 @@ export function CustomVideoPlayer({
           fastForward: true,
           miniProgressBar: false,
           mutex: true,
+          // The site's own glass styles these menus instead.
+          backdrop: false,
           pip: true,
           plugins: [fillNativeFullscreen, anime4kPlugin],
           cssVar: {
@@ -1371,13 +1373,13 @@ export function CustomVideoPlayer({
             side="bottom"
             align="end"
             sideOffset={8}
-            className="flex max-h-[70vh] w-[min(22rem,calc(100vw-2rem))] flex-col gap-4 overflow-y-auto rounded-2xl bg-neutral-950/95 p-4 text-white shadow-2xl ring-1 ring-white/10 backdrop-blur-2xl"
+            className="flex max-h-[70vh] w-[min(22rem,calc(100vw-2rem))] flex-col gap-4 overflow-y-auto p-4!"
           >
             <p className="font-display text-sm font-medium">Player actions</p>
             {showDubToggle && (
               <div className="flex flex-col gap-2">
                 <p className="text-[13px]">Language</p>
-                <div className="flex rounded-xl bg-white/5 p-0.5">
+                <div className="flex rounded-xl bg-foreground/5 p-0.5">
                   <Button
                     variant={!isDub ? "default" : "ghost"}
                     size="sm"
@@ -1423,7 +1425,7 @@ export function CustomVideoPlayer({
             </div>
             {content.type === "movie" && (
               <>
-                <Separator className="bg-white/10" />
+                <Separator className="bg-foreground/10" />
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1452,7 +1454,7 @@ export function CustomVideoPlayer({
             )}
             {content.type === "tv" && getEpisodeEmbedUrl && (
               <>
-                <Separator className="bg-white/10" />
+                <Separator className="bg-foreground/10" />
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1475,7 +1477,7 @@ export function CustomVideoPlayer({
                 )}
               </>
             )}
-            <Separator className="bg-white/10" />
+            <Separator className="bg-foreground/10" />
             <Button
               variant="ghost"
               size="sm"

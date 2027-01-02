@@ -114,7 +114,7 @@ export function ProviderSourceSelect({
       {open ? (
         <div
           role="listbox"
-          className="mt-2 w-full overflow-hidden rounded-xl border border-border/70 bg-popover/98 text-popover-foreground shadow-lg"
+          className="mt-2 w-full overflow-hidden rounded-xl border border-foreground/14 bg-foreground/4 text-popover-foreground"
         >
           <div className="flex border-b border-border/70">
             <Button

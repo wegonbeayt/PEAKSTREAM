@@ -208,7 +208,7 @@ export function Header() {
             onClick={openSearch}
             aria-label="Search films and series"
             aria-keyshortcuts="/ Meta+K Control+K"
-            className="h-9.5 justify-start gap-2.5 border-foreground/16 bg-foreground/3 px-3 text-[0.8125rem] font-normal text-muted-foreground lg:w-52 xl:w-70"
+            className="nav-search h-9.5 justify-start gap-2.5 px-3 text-[0.8125rem] font-normal text-muted-foreground lg:w-52 xl:w-70"
           >
             <Search className="size-4" />
             <span className="hidden lg:inline">Search films and series</span>
@@ -286,7 +286,7 @@ export function Header() {
         <SheetContent
           side="right"
           data-content-modal="true"
-          className="max-h-dvh w-[min(22rem,calc(100vw-1rem))] overflow-y-auto border-foreground/12 bg-background p-4"
+          className="max-h-dvh w-[min(22rem,calc(100vw-1rem))] overflow-y-auto p-4"
         >
           <SheetHeader className="mb-5">
             <SheetTitle>

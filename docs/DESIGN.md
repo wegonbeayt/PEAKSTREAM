@@ -48,7 +48,7 @@ Archivo is self-hosted from `public/fonts/` and used for everything except the w
 ## Layout
 
 - `.page-shell-wide` is the page container, with 2.75rem side margins from `lg`.
-- Desktop has a fixed top header (`.app-header`): wordmark, navigation pill, search, then install and account actions. It hides on scroll down and returns on scroll up.
+- Desktop has a fixed top header (`.app-header`): wordmark, navigation pill, search, then install and account actions. It hides on scroll down and returns on scroll up, and turns to glass once the page is scrolled.
 - Mobile has `.app-topbar` and `.app-bottom-nav`, which respects `env(safe-area-inset-bottom)`.
 - Content sits directly on the canvas. Do not wrap grids or rows in a panel.
 
@@ -57,6 +57,15 @@ Archivo is self-hosted from `public/fonts/` and used for everything except the w
 - Controls are pills. They use `--radius-control`, which follows the corner shape setting.
 - Artwork, rows, and panels use `rounded-xl`.
 - Shared shapes for library buttons, inputs, selects, badges, menus, and tabs are set once in `src/index.css`.
+
+## Glass
+
+One rule in `src/index.css` holds the frosted glass: a strong blur behind a see-through `--popover`. The navigation, the search panel, every menu, and the video player's menus share it, so they always match.
+
+- Add a new floating menu to that rule. Do not give it a blur or a background of its own.
+- Grey text and hover fills on glass are tints of the foreground, so they stay readable over any artwork.
+- Pills and menus have a white sheen and a white top edge. Full-width bars go without.
+- Put the blur and the fade on the same element, because a fading parent turns the blur off.
 
 ## Components
 
@@ -70,7 +79,7 @@ Archivo is self-hosted from `public/fonts/` and used for everything except the w
 - `RatingBadges`: TMDB, IMDb, Metacritic, and Rotten Tomatoes scores in the detail view. Logos live in `public/ratings/`.
 - `BackdropMedia`: full-bleed artwork with an optional ambient trailer. `TrailerVideo` plays the official YouTube trailer without visible player buttons. Its sound is on; when the browser refuses that, it turns on at the first click or key press. The artwork stays until YouTube's pause icon is gone, and the video is scaled so the black bars of cinema trailers fall outside the area. Keep the play button beside the title, not over the trailer.
 - `ContentModal`: detail window layered over the dimmed page, with Episodes, Cast, Extras, and You may like as stacked sections.
-- `SearchPanel`: the search field and its dropdown, in frosted glass so the page shows through blurred. It is a see-through `--popover` with a white top edge. Put the blur and the fade on the same element, because a fading parent turns the blur off.
+- `SearchPanel`: the search field and its dropdown, on glass.
 - `Footer`: the wordmark and contact email under every page except the player and the sign-in screens.
 - `.play-control` is the white play button. `.round-control` is the dark outlined control used over artwork.
 - `.media-surface` is the faint bordered panel for settings, tools, and messages.
