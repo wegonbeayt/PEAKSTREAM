@@ -636,8 +636,7 @@ function AnimeMediaBrowsePage() {
                 [
                   ["kitsu", "Kitsu"],
                   ["anilist", "AniList"],
-                  ["jikan", "Jikan"],
-                  ["miruro", "Miruro"]
+                  ["jikan", "Jikan"]
                 ] as const
               ).map(([value, label]) => (
                 <Button
