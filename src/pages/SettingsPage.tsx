@@ -1267,7 +1267,7 @@ export function SettingsPage() {
             />
           </div>
           <nav className="min-h-0 flex-1 overflow-y-auto px-2 py-4" aria-label="Settings sections">
-            {["Account", "Preferences", "General"].map((group) => {
+            {["Your data", "Preferences", "General"].map((group) => {
               const groupItems = filteredSections.filter((item) => item.group === group);
               if (groupItems.length === 0) return null;
               return (
