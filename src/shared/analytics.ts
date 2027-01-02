@@ -61,3 +61,8 @@ export function trackPlaybackRequested(mediaType?: string) {
     })
   );
 }
+
+/** Addresses can hold what someone searched for, which is nobody else's business. */
+export function withoutQuery<Event extends { url: string }>(event: Event): Event {
+  return { ...event, url: event.url.replace(/[?#].*$/s, "") };
+}

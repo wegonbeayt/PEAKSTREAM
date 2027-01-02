@@ -111,3 +111,8 @@ export function parseContentId(id: string): { type: ContentType; tmdbId: string 
   if (prefix !== "tmdb" || (type !== "movie" && type !== "tv") || !tmdbId) return null;
   return { type, tmdbId };
 }
+
+/** Addresses carry a TMDB or IMDb id, which ends up inside requests to other services. */
+export function isCatalogId(id: string): boolean {
+  return /^(?:tt)?\d{1,12}$/.test(id);
+}

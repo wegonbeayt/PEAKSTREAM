@@ -51,7 +51,7 @@ import {
   useToggleBookmark,
   type BookmarkSnapshot
 } from "@/features/library/useBookmark";
-import { makeContentId } from "@content/contentMetadata";
+import { isCatalogId, makeContentId } from "@content/contentMetadata";
 import { readTitleRating, writeTitleRating } from "@/shared/storage/ratingsStorage";
 import { toast } from "@fishy/ui";
 import {
@@ -1653,7 +1653,7 @@ export function UrlContentModal({ onPlay }: { onPlay: PlayHandler }) {
   const type: ContentType | undefined =
     rawType === "movie" || rawType === "tv" ? rawType : undefined;
 
-  if (!modalId || !type) return null;
+  if (!modalId || !isCatalogId(modalId) || !type) return null;
 
   const content = {
     _id: makeContentId(type, modalId),

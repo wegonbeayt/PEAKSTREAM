@@ -61,6 +61,13 @@ import {
   useSetBookmarkFolderForEntries,
   useToggleBookmark
 } from "@/features/library/useBookmark";
+import {
+  isLibraryKey,
+  LIBRARY_KEY_PREFIX,
+  mergeStoredValue,
+  readBackup,
+  type BackupFile
+} from "@/features/settings/backup";
 import { useClearWatchHistory } from "@/features/library/useWatchHistory";
 import { useWatchProgressContext } from "@/features/library/useWatchProgress";
 import {
@@ -70,30 +77,17 @@ import {
   type AnimeLanguagePreference,
   type AppSettings
 } from "@/shared/config/appSettings";
-import { parseAppSettings } from "@/shared/storage/appSettingsStorage";
 import {
   clearWatchProgressStore,
   getCustomFolders,
   getWatchProgressStore,
   mergeWatchProgressStores,
   setCustomFolders,
-  setWatchProgressStore,
-  type ProgressStore
+  setWatchProgressStore
 } from "@/shared/storage/viewerStateStorage";
 
-const WATCH_PROGRESS_KEY = "fishystream:library:watch-progress";
-const LIBRARY_KEY_PREFIX = "fishystream:library:";
 const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 type ImportFormat = "fishystream" | AnimeListFormat;
-
-type BackupFile = {
-  format: "fishystream-backup";
-  version: 1;
-  exportedAt: string;
-  settings: AppSettings;
-  progress: ProgressStore | null;
-  libraryStorage: Record<string, string>;
-};
 
 const SECTIONS = [
   { id: "data", label: "Data management", group: "Your data", icon: Database },
@@ -111,82 +105,6 @@ type SectionId = (typeof SECTIONS)[number]["id"];
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function mergeStoredValue(existing: string | null, imported: string): string {
-  if (!existing) return imported;
-  try {
-    const currentValue: unknown = JSON.parse(existing);
-    const importedValue: unknown = JSON.parse(imported);
-    if (Array.isArray(currentValue) && Array.isArray(importedValue)) {
-      const unique = new Map<string, unknown>();
-      [...currentValue, ...importedValue].forEach((value) =>
-        unique.set(JSON.stringify(value), value)
-      );
-      return JSON.stringify([...unique.values()]);
-    }
-    if (isObject(currentValue) && isObject(importedValue)) {
-      return JSON.stringify({ ...currentValue, ...importedValue });
-    }
-  } catch {
-    return imported;
-  }
-  return imported;
-}
-
-function readBackup(value: unknown): BackupFile | null {
-  if (
-    !isObject(value) ||
-    value.format !== "fishystream-backup" ||
-    value.version !== 1 ||
-    !isObject(value.libraryStorage) ||
-    !isObject(value.settings)
-  ) {
-    return null;
-  }
-
-  const libraryStorage: Record<string, string> = {};
-  for (const [key, item] of Object.entries(value.libraryStorage)) {
-    if (
-      key.startsWith(LIBRARY_KEY_PREFIX) &&
-      key !== WATCH_PROGRESS_KEY &&
-      typeof item === "string"
-    ) {
-      libraryStorage[key] = item;
-    }
-  }
-
-  let progress: ProgressStore | null = null;
-  const candidate = value.progress;
-  if (
-    isObject(candidate) &&
-    candidate.version === 3 &&
-    Array.isArray(candidate.entries) &&
-    candidate.entries.every(
-      (entry) =>
-        isObject(entry) &&
-        typeof entry.contentId === "string" &&
-        typeof entry.progress === "number" &&
-        typeof entry.positionSeconds === "number" &&
-        typeof entry.durationSeconds === "number" &&
-        typeof entry.completed === "boolean" &&
-        typeof entry.clientUpdatedAt === "number" &&
-        typeof entry.dirty === "boolean"
-    )
-  ) {
-    progress = candidate as unknown as ProgressStore;
-  } else if (candidate !== null) {
-    return null;
-  }
-
-  return {
-    format: "fishystream-backup",
-    version: 1,
-    exportedAt: typeof value.exportedAt === "string" ? value.exportedAt : "",
-    settings: parseAppSettings(value.settings),
-    progress,
-    libraryStorage
-  };
 }
 
 function saveBackupFile(backup: unknown): void {
@@ -465,7 +383,7 @@ export function SettingsPage() {
     try {
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index);
-        if (!key || !key.startsWith(LIBRARY_KEY_PREFIX) || key === WATCH_PROGRESS_KEY) continue;
+        if (!key || !isLibraryKey(key)) continue;
         const item = localStorage.getItem(key);
         if (item !== null) libraryStorage[key] = item;
       }

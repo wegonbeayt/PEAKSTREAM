@@ -17,6 +17,7 @@ import type {
 } from "@fishy/scraper/client";
 import { getIntroDbPlaybackSegments } from "@fishy/providers/playback";
 import { downloadOpenSubtitle } from "@fishy/providers/subtitles";
+import { escapeHtml, sanitizeSubtitleMarkup } from "./custom-video-player/markup";
 import type { ContentPlayback } from "@content/contentMetadata";
 import type { PlaybackEvent } from "@/features/playback/usePlaybackSession";
 import { useVideoDownloads } from "@/ui/components/custom-video-player/downloads";
@@ -170,35 +171,9 @@ function getSubtitleFormat(url: string): SubtitleFormat {
   return extension === "srt" || extension === "ass" ? extension : "vtt";
 }
 
-function sanitizeSubtitleMarkup(subtitles: string): string {
-  const decodedFormattingTags = subtitles.replace(
-    /(?:&lt;|&#0*60;|&#x0*3c;)(\/?(?:b|i|u))(?:&gt;|&#0*62;|&#x0*3e;)/gi,
-    (_tag, formattingTag: string) => `<${formattingTag.toLowerCase()}>`
-  );
-
-  return decodedFormattingTags.replace(/<\/?([a-z][a-z0-9]*)\b[^>]*>/gi, (tag, name: string) => {
-    const normalizedName = name.toLowerCase();
-    if (["b", "i", "u", "ruby", "rt"].includes(normalizedName)) {
-      return tag.startsWith("</") ? `</${normalizedName}>` : `<${normalizedName}>`;
-    }
-    return tag.replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-  });
-}
-
 function applySubtitleOffsetWhenAvailable(player: Artplayer, offset: number): void {
   if (!player.subtitle.textTrack?.cues?.length) return;
   player.subtitleOffset = offset;
-}
-
-function escapeHtml(value: string | undefined) {
-  const entities: Record<string, string> = {
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  };
-  return (value ?? "").replace(/[&<>"']/g, (character) => entities[character] ?? character);
 }
 
 type AudioContextWindow = Window &
@@ -648,7 +623,7 @@ export function CustomVideoPlayer({
             },
             ...subtitleSources.map((source, index) => ({
               name: `subtitle-${index}`,
-              html: source.name,
+              html: escapeHtml(source.name),
               default:
                 (readSubtitleTrack() === null && index === 0) || readSubtitleTrack() === source.name
             }))
@@ -849,7 +824,7 @@ export function CustomVideoPlayer({
                 },
                 selector: sourceOptions.map((source) => ({
                   name: source.key,
-                  html: source.name,
+                  html: escapeHtml(source.name),
                   default: source.key === initialScrapeSource.sourceKey
                 }))
               }
@@ -1026,7 +1001,7 @@ export function CustomVideoPlayer({
                       },
                       ...tracks.map((track, index) => ({
                         name: `audio-track-${index}`,
-                        html: track.name || track.lang || `Track ${index + 1}`,
+                        html: escapeHtml(track.name || track.lang || `Track ${index + 1}`),
                         default: selectedIndex === index && !isAuto
                       }))
                     ]

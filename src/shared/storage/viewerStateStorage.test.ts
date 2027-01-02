@@ -178,12 +178,15 @@ describe("viewer state storage", () => {
           positionSeconds: 30,
           durationSeconds: 120,
           completed: false,
-          clientUpdatedAt: 1,
-          dirty: true
+          clientUpdatedAt: 1
         }
       ]
     };
     setWatchProgressStore(store);
+    expect(getWatchProgressStore()).toEqual(store);
+
+    const damaged = { ...store, entries: [{ contentId: "x" }, ...store.entries, null] };
+    values.set("fishystream:library:watch-progress", JSON.stringify(damaged));
     expect(getWatchProgressStore()).toEqual(store);
   });
 });

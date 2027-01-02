@@ -8,7 +8,8 @@ import { App } from "./App";
 import { GlobalBookmarkProvider } from "../features/library/useBookmark";
 import { WatchProgressProvider } from "../features/library/useWatchProgress";
 import { AppSettingsProvider } from "../features/settings/useAppSettings";
-import { trackPageView } from "../shared/analytics";
+import { trackPageView, withoutQuery } from "../shared/analytics";
+import { clearSignInLeftovers } from "../shared/storage/browserStorage";
 import { ErrorBoundary } from "../ui/components/ErrorScreen";
 import { Footer } from "../ui/components/Footer";
 import "../index.css";
@@ -84,6 +85,8 @@ window.addEventListener("vite:preloadError", (event) => {
   sessionStorage.setItem("peakstream:reloaded-at", String(Date.now()));
   window.location.reload();
 });
+
+clearSignInLeftovers();
 
 const isNativeShell = isNativePlatform();
 
@@ -187,6 +190,6 @@ createRoot(document.getElementById("root")!).render(
         </ErrorBoundary>
       </BrowserRouter>
     </AppSettingsProvider>
-    <Analytics />
+    <Analytics beforeSend={withoutQuery} />
   </>
 );

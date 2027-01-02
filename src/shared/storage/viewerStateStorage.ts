@@ -335,17 +335,14 @@ export type ProgressStore = {
   entries: StoredProgress[];
 };
 
+/** Skips damaged entries, so that one of them does not cost the viewer all the others. */
+export function parseProgressStore(value: unknown): ProgressStore | null {
+  if (!isRecord(value) || value.version !== 3 || !Array.isArray(value.entries)) return null;
+  return { version: 3, entries: value.entries.filter(isStoredProgress) };
+}
+
 export function getWatchProgressStore(): ProgressStore | null {
-  const value = readJson(WATCH_PROGRESS_KEY);
-  if (
-    !isRecord(value) ||
-    value.version !== 3 ||
-    !Array.isArray(value.entries) ||
-    !value.entries.every(isStoredProgress)
-  ) {
-    return null;
-  }
-  return { version: 3, entries: value.entries };
+  return parseProgressStore(readJson(WATCH_PROGRESS_KEY));
 }
 
 export function setWatchProgressStore(store: ProgressStore) {

@@ -42,3 +42,15 @@ export function setSessionStorageItem(key: string, value: string): void {
     sessionStorage.setItem(key, value);
   } catch {}
 }
+
+/** Deletes what the former sign-in service left behind in returning visitors' browsers. */
+export function clearSignInLeftovers(): void {
+  removeLocalStorageItemsByPrefix(["__clerk", "clerk_"]);
+  for (const cookie of document.cookie.split(";")) {
+    const name = cookie.split("=", 1)[0]!.trim();
+    if (!/^__(?:clerk|client|session)/.test(name)) continue;
+    const expired = `${name}=; Path=/; Max-Age=0; Secure`;
+    document.cookie = expired;
+    document.cookie = `${expired}; Domain=${window.location.hostname}`;
+  }
+}

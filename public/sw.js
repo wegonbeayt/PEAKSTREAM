@@ -29,9 +29,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
 
   if (url.origin !== self.location.origin) return;
-  if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
-    return;
-  }
+  // Answers of the API and scripts of the host change without a new address.
+  if (/^\/(?:api|_vercel)(?:\/|$)/.test(url.pathname)) return;
 
   if (request.mode === "navigate") {
     event.respondWith(

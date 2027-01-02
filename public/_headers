@@ -1,7 +1,7 @@
 /*
 X-Content-Type-Options: nosniff
 X-Frame-Options: DENY
-Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; connect-src 'self' https: blob: data:; worker-src 'self' blob:; frame-src 'self' https: blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' https: data: blob:; media-src 'self' blob: data:; connect-src 'self' https://api.themoviedb.org https://graphql.anilist.co https://api.tenrai.org https://api.jikan.moe https://api.theintrodb.org https://dl.opensubtitles.org blob: data:; worker-src 'self' blob:; frame-src https:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 Cross-Origin-Opener-Policy: same-origin-allow-popups
 Strict-Transport-Security: max-age=63072000
 Referrer-Policy: strict-origin-when-cross-origin

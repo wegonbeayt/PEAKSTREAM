@@ -5,15 +5,19 @@ import { VideoPlayer } from "@/ui/components/VideoPlayer";
 import { useContentPlaybackByTmdbId } from "@/features/catalog/queries/useContent";
 import { useSeoMeta } from "@/shared/seo/useSeoMeta";
 import { readPlaybackRouteParams } from "@/features/playback/model/playbackUrl";
-import { makeContentId, type ContentPlayback } from "@content/contentMetadata";
+import { isCatalogId, makeContentId, type ContentPlayback } from "@content/contentMetadata";
 
 export function WatchPage() {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const routeParams = readPlaybackRouteParams(searchParams);
   const typeHint = routeParams.type;
-  const anilistId = searchParams.get("anilist");
-  const catalogContent = useContentPlaybackByTmdbId(anilistId ? undefined : id, typeHint);
+  const anilistParam = searchParams.get("anilist");
+  const anilistId = anilistParam && /^\d{1,12}$/.test(anilistParam) ? anilistParam : undefined;
+  const catalogContent = useContentPlaybackByTmdbId(
+    !anilistId && id && isCatalogId(id) ? id : undefined,
+    typeHint
+  );
   const animeType = typeHint ?? "tv";
   const animeYear = Number(searchParams.get("year"));
   const directAnimeContent: ContentPlayback | null =
