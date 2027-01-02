@@ -59,7 +59,7 @@ All confirmed holes in the code are fixed, except finding 21, which the content 
 
 "Fixed" in round two means fixed in the code. It reaches visitors once it is published.
 
-The round also found a fault that is not about security: since accounts were removed, backup files with watch history could not be imported. That is fixed too.
+The round also found three faults that are not about security, and fixed them: backup files with watch history could not be imported since accounts were removed, complete backups without anime were never accepted, and the settings window opened outside of the screen on phones.
 
 ## Findings
 

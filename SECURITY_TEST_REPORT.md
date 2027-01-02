@@ -10,15 +10,15 @@
 
 ## Results
 
-| Check                             | Result                                                                                                             |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Tests before round two            | 219 passed, 4 failed, 30 skipped                                                                                   |
-| Tests after round two             | 252 passed, 4 failed, 30 skipped                                                                                   |
-| Type check                        | Passed, except for types of `@fishy/ui`, which cannot be downloaded on the test machine                            |
-| Production build                  | Round one: passed on Vercel. Round two: passed locally with stand-ins for `@fishy/ui`; **not yet built on Vercel** |
-| Published files                   | No source maps, secrets, or inline scripts                                                                         |
-| Dependency audit                  | 0 known problems in 301 packages                                                                                   |
-| Protections removed one at a time | Tests failed for all 10, as they should                                                                            |
+| Check                             | Result                                                                                  |
+| --------------------------------- | --------------------------------------------------------------------------------------- |
+| Tests before round two            | 219 passed, 4 failed, 30 skipped                                                        |
+| Tests after round two             | 254 passed, 4 failed, 30 skipped                                                        |
+| Type check                        | Passed, except for types of `@fishy/ui`, which cannot be downloaded on the test machine |
+| Production build                  | Passed on Vercel for both rounds                                                        |
+| Published files                   | No source maps, secrets, or inline scripts                                              |
+| Dependency audit                  | 0 known problems in 301 packages                                                        |
+| Protections removed one at a time | Tests failed for all 10, as they should                                                 |
 
 There is no separate linter in this project; `bun run lint` is the type check.
 

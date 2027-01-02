@@ -60,6 +60,14 @@ it("publishes no files that are not meant for visitors", () => {
   expect(readdirSync(join(root, "api"))).toEqual(["anime.ts"]);
 });
 
+it("does not move an element in two ways in one style rule", () => {
+  // The build merges both into one that no longer undoes the library's own position. That put the
+  // settings window outside of the screen on phones.
+  const rules = readFileSync(join(root, "src/index.css"), "utf8").match(/\{[^{}]*\}/g) ?? [];
+  const both = rules.filter((rule) => /\btransform:/.test(rule) && /\btranslate:/.test(rule));
+  expect(both).toEqual([]);
+});
+
 it("accepts only ids in addresses", () => {
   for (const id of ["27205", "tt1375666"]) expect(isCatalogId(id)).toBe(true);
   for (const id of ["../configuration", "1/../2", "1?x=1", "", "tt", "1 ", "tmdb:movie:1"])

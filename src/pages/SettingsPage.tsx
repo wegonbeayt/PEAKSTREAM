@@ -103,10 +103,6 @@ const SECTIONS = [
 
 type SectionId = (typeof SECTIONS)[number]["id"];
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function saveBackupFile(backup: unknown): void {
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
   const objectUrl = URL.createObjectURL(blob);
@@ -341,7 +337,6 @@ export function SettingsPage() {
   const [stagedFile, setStagedFile] = useState<{
     name: string;
     backup: BackupFile;
-    includesAnimeLists: boolean;
   } | null>(null);
   const [stagedAnimeFile, setStagedAnimeFile] = useState<{
     name: string;
@@ -451,37 +446,12 @@ export function SettingsPage() {
       return;
     }
     try {
-      const raw: unknown = JSON.parse(await file.text());
-      const isCombined =
-        isObject(raw) && raw.format === "fishystream-complete-backup" && raw.version === 1;
-      const backup = readBackup(isCombined && isObject(raw) ? raw.backup : raw);
-      if (!backup) throw new Error("Choose a PeakStream JSON backup file");
-      setStagedFile({ name: file.name, backup, includesAnimeLists: isCombined });
-      if (isCombined && isObject(raw) && isObject(raw.animeLists)) {
-        const animeLists = raw.animeLists;
-        const resolvedItems: AnimeBookmarkImport[] = [];
-        let unmatched = 0;
-        if (isObject(animeLists.anilist)) {
-          const entries = parseAniListExport(JSON.stringify(animeLists.anilist));
-          const resolved = await resolveAnimeBookmarks(entries, "anilist");
-          resolvedItems.push(...resolved.items);
-          unmatched += resolved.unmatched;
-        }
-        if (typeof animeLists.myanimelist === "string") {
-          const entries = parseMyAnimeListExport(animeLists.myanimelist);
-          const resolved = await resolveAnimeBookmarks(entries, "myanimelist");
-          resolvedItems.push(...resolved.items);
-          unmatched += resolved.unmatched;
-        }
-        const byContentId = new Map<ContentId, AnimeBookmarkImport>();
-        for (const item of resolvedItems) {
-          if (!byContentId.has(item.contentId)) byContentId.set(item.contentId, item);
-        }
-        setStagedAnimeFile({ name: file.name, items: [...byContentId.values()], unmatched });
-      }
+      const backup = readBackup(JSON.parse(await file.text()));
+      if (!backup) throw new Error("Not a backup");
+      setStagedFile({ name: file.name, backup });
       toast.success("Backup ready to import");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not read backup file");
+    } catch {
+      toast.error("Choose a PeakStream JSON backup file");
       setStagedFile(null);
     }
   };
@@ -513,8 +483,8 @@ export function SettingsPage() {
     }
   };
 
-  const importData = (options: { reload?: boolean; notify?: boolean } = {}): boolean => {
-    if (!stagedFile) return false;
+  const importData = () => {
+    if (!stagedFile) return;
     try {
       if (importChoice === "replace") {
         Object.keys(localStorage)
@@ -541,21 +511,15 @@ export function SettingsPage() {
         if (key in DEFAULT_APP_SETTINGS) updateSetting(key as keyof AppSettings, value as never);
       }
       setStagedFile(null);
-      if (options.notify !== false) {
-        toast.success(importChoice === "merge" ? "Backup merged" : "Backup restored");
-      }
-      if (options.reload !== false) window.setTimeout(() => window.location.reload(), 250);
-      return true;
+      toast.success(importChoice === "merge" ? "Backup merged" : "Backup restored");
+      window.setTimeout(() => window.location.reload(), 250);
     } catch {
       toast.error("Could not restore this backup on this device");
-      return false;
     }
   };
 
-  const importAnimeBookmarks = async (
-    options: { reload?: boolean; notify?: boolean } = {}
-  ): Promise<boolean> => {
-    if (!stagedAnimeFile || importingAnimeFile) return false;
+  const importAnimeBookmarks = async () => {
+    if (!stagedAnimeFile || importingAnimeFile) return;
     setImportingAnimeFile(true);
     try {
       const existingIds = new Set<ContentId>(bookmarkIds);
@@ -604,31 +568,18 @@ export function SettingsPage() {
         )
       );
       setStagedAnimeFile(null);
-      if (options.notify === false) {
-        if (failed > 0) throw new Error(`${failed} anime titles could not be saved`);
-      } else if (failed > 0) {
+      if (failed > 0) {
         toast.error(`Imported ${added} titles; ${failed} could not be saved`);
       } else if (added === 0) {
         toast.success("All matching titles were already in your library");
       } else {
         toast.success(`Imported ${added} titles into your library`);
       }
-      if (options.reload) window.setTimeout(() => window.location.reload(), 250);
-      return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not import this anime list");
-      return false;
     } finally {
       setImportingAnimeFile(false);
     }
-  };
-
-  const importCompleteBackup = async () => {
-    if (!stagedFile?.includesAnimeLists || !stagedAnimeFile) return;
-    if (!importData({ reload: false, notify: false })) return;
-    if (!(await importAnimeBookmarks({ reload: false, notify: false }))) return;
-    toast.success("Complete backup imported");
-    window.setTimeout(() => window.location.reload(), 250);
   };
 
   const clearHistory = async () => {
@@ -845,7 +796,7 @@ export function SettingsPage() {
             Reading the watchlist and matching titles to the catalog…
           </p>
         ) : null}
-        {stagedFile && !stagedFile.includesAnimeLists ? (
+        {stagedFile ? (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 p-3">
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">{stagedFile.name}</p>
@@ -871,18 +822,12 @@ export function SettingsPage() {
               </p>
             </div>
             <Button
-              onClick={() =>
-                void (stagedFile?.includesAnimeLists
-                  ? importCompleteBackup()
-                  : importAnimeBookmarks())
-              }
+              onClick={() => void importAnimeBookmarks()}
               disabled={importingAnimeFile || stagedAnimeFile.items.length === 0}
             >
               {importingAnimeFile
                 ? "Importing…"
-                : stagedFile?.includesAnimeLists
-                  ? `Import complete backup ${importChoice === "merge" ? "and merge" : "and replace"}`
-                  : `Import ${importChoice === "merge" ? "and merge" : "and replace"}`}
+                : `Import ${importChoice === "merge" ? "and merge" : "and replace"}`}
             </Button>
           </div>
         ) : null}

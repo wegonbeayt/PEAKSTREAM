@@ -893,7 +893,7 @@ body:has([data-content-modal="true"]) [data-base-ui-inert][role="presentation"] 
     max-width: none;
     height: 100dvh;
     border-radius: 0;
-    transform: none;
+    /* Alone on purpose. The build merges it with a "transform" into a rule without effect. */
     translate: none;
   }
 

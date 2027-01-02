@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_APP_SETTINGS } from "@/shared/config/appSettings";
 import type { ProgressStore } from "@/shared/storage/viewerStateStorage";
+import { createAnimeListExports, createCombinedBackup } from "./animeListImport";
 import { mergeStoredValue, readBackup, type BackupFile } from "./backup";
 
 const progress: ProgressStore = {
@@ -36,6 +37,24 @@ describe("backups", () => {
   it("reads back exactly what it wrote", () => {
     expect(written(backup)).toEqual(backup);
     expect(written({ ...backup, progress: null })?.progress).toBeNull();
+  });
+
+  it("reads a complete backup, with or without anime in it", () => {
+    const movie = {
+      contentId: "tmdb:movie:27205" as const,
+      title: "Inception",
+      type: "movie" as const
+    };
+    const anime = {
+      contentId: "tmdb:tv:1429" as const,
+      title: "Attack on Titan",
+      type: "tv" as const
+    };
+    for (const titles of [[], [movie], [movie, { ...anime, isAnime: true, anilistId: "16498" }]]) {
+      const lists = createAnimeListExports(titles as never, []);
+      expect(written(createCombinedBackup(backup, lists))).toEqual(backup);
+    }
+    expect(written({ format: "fishystream-complete-backup", version: 1, backup: {} })).toBeNull();
   });
 
   it("reads files from before accounts were removed", () => {

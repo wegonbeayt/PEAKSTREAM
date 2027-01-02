@@ -45,8 +45,15 @@ export function mergeStoredValue(existing: string | null, imported: string): str
   return imported;
 }
 
-/** Reads a backup file, which could have been written by anyone. */
-export function readBackup(value: unknown): BackupFile | null {
+/**
+ * Reads a backup file, which could have been written by anyone. A complete backup also holds lists
+ * for AniList and MyAnimeList. Those are for other services: the library inside has the same titles.
+ */
+export function readBackup(file: unknown): BackupFile | null {
+  const value =
+    isObject(file) && file.format === "fishystream-complete-backup" && file.version === 1
+      ? file.backup
+      : file;
   if (
     !isObject(value) ||
     value.format !== "fishystream-backup" ||
