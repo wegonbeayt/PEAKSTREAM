@@ -39,6 +39,7 @@ type CardLikeContent = {
   voteAverage?: number;
   genre?: string[];
   new?: boolean;
+  note?: string;
 } & WatchHistoryFields;
 
 interface MovieCardProps {
@@ -243,6 +244,7 @@ export function MovieCard({
           minutesLeft={content.minutesLeft}
           seasonNumber={content.seasonNumber}
           episodeNumber={content.episodeNumber}
+          note={content.note}
           logo={
             shape === "landscape" && backdropUrl && tmdbId ? (
               <TitleLogo tmdbId={tmdbId} type={content.type} hasActions />

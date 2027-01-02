@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { makeContentId, type ContentCard } from "@content/contentMetadata";
+import { makeContentId, type ContentCard, type ContentType } from "@content/contentMetadata";
 import {
   collectContentCards,
   createTMDBClient,
@@ -14,24 +14,30 @@ const client = createTMDBClient(
 );
 const cache = new Map<string, Promise<ContentCard[]>>();
 
-function load(query: Query, page: number): Promise<ContentCard[]> {
-  const key = JSON.stringify([query, page]);
+/** One TMDB list as cards. Lists of both types leave `type` out. */
+export function loadCards(
+  path: string,
+  type?: ContentType,
+  params: Query["params"] = {}
+): Promise<ContentCard[]> {
+  const key = JSON.stringify([path, params]);
   let result = cache.get(key);
   if (!result) {
-    result = client
-      .list(`/discover/${query.type}`, { ...query.params, include_adult: "false", page })
-      .then((data) => {
-        const cards = collectContentCards([{ data, type: query.type }])
-          .filter((item) => item.posterUrl && !isBlockedContent(item))
-          .map((item) => ({ ...item, _id: makeContentId(item.type, item.tmdbId), new: item.isNew }));
-        // The client turns request failures into empty lists, so never cache an empty one.
-        if (cards.length === 0) cache.delete(key);
-        return cards;
-      });
+    result = client.list(path, params).then((data) => {
+      const cards = collectContentCards([{ data, type }])
+        .filter((item) => item.posterUrl && !isBlockedContent(item))
+        .map((item) => ({ ...item, _id: makeContentId(item.type, item.tmdbId), new: item.isNew }));
+      // The client turns request failures into empty lists, so never cache an empty one.
+      if (cards.length === 0) cache.delete(key);
+      return cards;
+    });
     cache.set(key, result);
   }
   return result;
 }
+
+const load = ({ type, params }: Query, page: number) =>
+  loadCards(`/discover/${type}`, type, { ...params, include_adult: "false", page });
 
 /** Interleaves movie and series results so both show up early in a mixed row. */
 export function useCollection(collection: Collection, pages = 1, enabled = true) {

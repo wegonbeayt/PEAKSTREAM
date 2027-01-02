@@ -10,7 +10,7 @@ import type { PlayHandler } from "@/shared/navigation/watchNavigation";
 import { ANIMATION, CURATED, SERVICES, STUDIOS, type Collection } from "./collections";
 import { useCollection } from "./useCollection";
 
-function CollectionRow({ collection, onPlay }: { collection: Collection; onPlay: PlayHandler }) {
+export function CollectionRow({ collection, onPlay }: { collection: Collection; onPlay: PlayHandler }) {
   const { ref, near } = useNearViewport<HTMLDivElement>();
   const { items, isLoading } = useCollection(collection, 1, near);
 

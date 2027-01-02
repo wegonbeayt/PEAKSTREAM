@@ -10,6 +10,12 @@ Use these terms when describing code and tests.
 
 **Recommendation seed** is a watched, saved, or currently watched title used to choose related content. Folder scope can include or exclude saved titles from the seed set.
 
+**Taste** is how strongly a viewer leans toward each genre, worked out from watch history, bookmarks, and interests. Films and series each have their own, and both learn from all titles.
+
+**Interest** is a genre the viewer chose by hand on the Films or Series page. It is kept in browser storage and is part of every backup.
+
+**Pick** is a suggested title together with the reason for it, such as "Because you saved Dune". Every reason names something the viewer really did. Never show an invented match score.
+
 ## Playback
 
 **Playback session** is the selected content, episode target, source list, selected provider, embed URL, resume position, and loading/error state needed by the video player.

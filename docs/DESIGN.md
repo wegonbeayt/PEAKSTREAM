@@ -60,6 +60,10 @@ Archivo is self-hosted from `public/fonts/` and used for everything except the w
 
 ## Components
 
+- `TypeMark`: tells films and series apart without colour. A film is a single frame with the logo's play shape; a series is a stack of frames. It stands beside the page name on Films and Series.
+- `Hero`: on Home it shows tonight's features. With `page` it opens Films or Series: page name and genres at the top, then a reel of its titles. Films use upright posters; series use wide stills and add the `EpisodeGuide`.
+- `EpisodeGuide`: the next four episodes of the series in the hero, from where the viewer left off. Wide screens only.
+- `TasteRange`: the viewer's taste as a mountain range, one peak per genre. Height comes from watched and saved titles. Tapping a genre chooses it, which turns its lit side to `--primary`.
 - `SectionHeading`: heading, fading rule, and actions on the right.
 - `SegmentedControl`: a short set of exclusive options, such as All, Films, Series.
 - `TitleCard`: artwork and caption for every title. `landscape` for rows and related titles, with the title's logo over the artwork, `poster` for grids and the Peak 10.

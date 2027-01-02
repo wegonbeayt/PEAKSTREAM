@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, RotateCcw, X } from "lucide-react";
 import { Button, Select, SelectContent, SelectItem, SelectTrigger } from "@fishy/ui";
@@ -10,6 +10,7 @@ import {
   type ContentSort
 } from "@/features/catalog/queries/useContent";
 import { Header } from "@/ui/components/Header";
+import { TypeFront } from "@/ui/components/TypeFront";
 import {
   EmptyState,
   GridSkeleton,
@@ -30,7 +31,8 @@ import {
 import {
   parsePageParam,
   parseSortParam,
-  updateBrowseParams
+  updateBrowseParams,
+  type BrowseParamUpdates
 } from "@/shared/navigation/browseNavigation";
 import { createPlayHandler } from "@/shared/navigation/watchNavigation";
 import { MOVIE_SORT_OPTIONS, TV_SORT_OPTIONS } from "@/shared/config/appSettings";
@@ -256,16 +258,30 @@ function StandardMediaBrowsePage({ mode }: { mode: Exclude<MediaMode, "anime"> }
     path: mode === "movie" ? "/movies" : "/tv-shows"
   });
 
+  // The plain page opens with its hero and rows. Any choice in the catalog shows only the catalog.
+  const showsFront = !["genre", "service", "sort", "page"].some((name) => searchParams.has(name));
+  const catalogRef = useRef<HTMLDivElement>(null);
+  const returnToCatalog = useRef(false);
+  const updateCatalog = (updates: BrowseParamUpdates) => {
+    returnToCatalog.current = true;
+    updateBrowseParams(setSearchParams, updates);
+  };
+  useLayoutEffect(() => {
+    if (!returnToCatalog.current) return;
+    returnToCatalog.current = false;
+    catalogRef.current?.scrollIntoView();
+  }, [searchParams]);
+
   const selectGenre = (slug: string) => {
     const genre = options.find((option) => option.slug === slug);
     if (genre)
-      updateBrowseParams(setSearchParams, {
+      updateCatalog({
         genre: genre.slug === "all" ? "All" : genre.label,
         page: 1
       });
   };
 
-  const clearGenre = () => updateBrowseParams(setSearchParams, { genre: "All", page: 1 });
+  const clearGenre = () => updateCatalog({ genre: "All", page: 1 });
   const sortLabel = sortOptions.find((option) => option.value === sort)?.label ?? "Popular";
   const selectedTitle = [
     service?.name ?? (selectedGenre.slug === "all" ? "All" : ""),
@@ -273,7 +289,7 @@ function StandardMediaBrowsePage({ mode }: { mode: Exclude<MediaMode, "anime"> }
   ]
     .filter(Boolean)
     .join(" ");
-  const clearService = () => updateBrowseParams(setSearchParams, { service: null, page: 1 });
+  const clearService = () => updateCatalog({ service: null, page: 1 });
   const serviceHref = ({ slug }: StreamingService) => {
     const params = new URLSearchParams(searchParams);
     params.delete("page");
@@ -285,107 +301,124 @@ function StandardMediaBrowsePage({ mode }: { mode: Exclude<MediaMode, "anime"> }
   return (
     <div className="app-canvas min-h-screen text-foreground">
       <Header />
-      <main id="main-content" className="page-shell-wide page-stack">
-        <PageHeader title={title} count={paginated.totalCount} />
+      <main id="main-content">
+        {showsFront ? <TypeFront key={mode} type={mode} title={title} onPlay={handlePlay} /> : null}
+        <div ref={catalogRef} className="page-shell-wide page-stack">
+          {showsFront ? null : (
+            <PageHeader title={title} type={mode} count={paginated.totalCount} />
+          )}
 
-        <section className="mb-10">
-          <ServiceRail eyebrow="Streaming on" selected={service} hrefFor={serviceHref} />
-        </section>
+          <section className="mb-10">
+            <ServiceRail
+              eyebrow="Streaming on"
+              selected={service}
+              hrefFor={serviceHref}
+              onSelect={() => {
+                returnToCatalog.current = true;
+              }}
+            />
+          </section>
 
-        <div
-          className="mb-7 grid max-w-lg grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4"
-          aria-label="Catalog filters"
-        >
-          <FilterSelect
-            label="Genre"
-            value={selectedGenre.slug}
-            options={options.map(({ slug, label }) => ({
-              value: slug,
-              label: label.replace("All Movies", "All genres").replace("All Shows", "All genres")
-            }))}
-            onValueChange={selectGenre}
-          />
-          <FilterSelect
-            label="Sort by"
-            value={sort}
-            options={sortOptions}
-            onValueChange={(value) => updateBrowseParams(setSearchParams, { sort: value, page: 1 })}
-          />
-        </div>
+          <div
+            className="mb-7 grid max-w-lg grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4"
+            aria-label="Catalog filters"
+          >
+            <FilterSelect
+              label="Genre"
+              value={selectedGenre.slug}
+              options={options.map(({ slug, label }) => ({
+                value: slug,
+                label: label.replace("All Movies", "All genres").replace("All Shows", "All genres")
+              }))}
+              onValueChange={selectGenre}
+            />
+            <FilterSelect
+              label="Sort by"
+              value={sort}
+              options={sortOptions}
+              onValueChange={(value) => updateCatalog({ sort: value, page: 1 })}
+            />
+          </div>
 
-        <SectionHeading
-          title={selectedTitle}
-          actions={
-            <div className="flex items-center gap-3 text-[0.8125rem] font-semibold text-muted-foreground">
-              <span>{sortLabel}</span>
-              {selectedGenre.slug !== "all" ? (
-                <Button variant="ghost" size="sm" className="text-foreground" onClick={clearGenre}>
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                  Clear genre
-                </Button>
-              ) : null}
-              {service ? (
-                <>
+          <SectionHeading
+            title={selectedTitle}
+            actions={
+              <div className="flex items-center gap-3 text-[0.8125rem] font-semibold text-muted-foreground">
+                <span>{sortLabel}</span>
+                {selectedGenre.slug !== "all" ? (
                   <Button
                     variant="ghost"
                     size="sm"
                     className="text-foreground"
-                    onClick={clearService}
+                    onClick={clearGenre}
                   >
-                    <X className="mr-1.5 h-3.5 w-3.5" />
-                    Clear service
+                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                    Clear genre
                   </Button>
-                  <SegmentedControl
-                    label={`${service.name} catalog`}
-                    value={mode}
-                    options={[
-                      { value: "movie", label: "Films" },
-                      { value: "tv", label: "Series" }
-                    ]}
-                    onChange={(next) =>
-                      navigate(
-                        `${next === "movie" ? "/movies" : "/tv-shows"}?service=${service.slug}`
-                      )
-                    }
-                  />
-                </>
-              ) : null}
-            </div>
-          }
-        />
-
-        {paginated.isLoading ? (
-          <GridSkeleton className={BROWSE_GRID_CLASS} />
-        ) : paginated.items.length > 0 ? (
-          <ResultGrid items={paginated.items} onPlay={handlePlay} />
-        ) : (
-          <EmptyState
-            title={`No ${title.toLowerCase()} found for ${selectedTitle}`}
-            action={
-              selectedGenre.slug !== "all" ? (
-                <Button variant="outline" className="rounded-lg" onClick={clearGenre}>
-                  Show all {title.toLowerCase()}
-                </Button>
-              ) : service ? (
-                <Button variant="outline" onClick={clearService}>
-                  Show all services
-                </Button>
-              ) : undefined
+                ) : null}
+                {service ? (
+                  <>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-foreground"
+                      onClick={clearService}
+                    >
+                      <X className="mr-1.5 h-3.5 w-3.5" />
+                      Clear service
+                    </Button>
+                    <SegmentedControl
+                      label={`${service.name} catalog`}
+                      value={mode}
+                      options={[
+                        { value: "movie", label: "Films" },
+                        { value: "tv", label: "Series" }
+                      ]}
+                      onChange={(next) =>
+                        navigate(
+                          `${next === "movie" ? "/movies" : "/tv-shows"}?service=${service.slug}`
+                        )
+                      }
+                    />
+                  </>
+                ) : null}
+              </div>
             }
           />
-        )}
 
-        {!paginated.isLoading && paginated.items.length > 0 ? (
-          <Pagination
-            page={page}
-            currentPage={paginated.currentPage}
-            totalPages={paginated.totalPages}
-            canGoBack={paginated.canGoBack}
-            hasNextPage={paginated.hasNextPage}
-            onPrevious={() => updateBrowseParams(setSearchParams, { page: page - 1 })}
-            onNext={() => updateBrowseParams(setSearchParams, { page: page + 1 })}
-          />
-        ) : null}
+          {paginated.isLoading ? (
+            <GridSkeleton className={BROWSE_GRID_CLASS} />
+          ) : paginated.items.length > 0 ? (
+            <ResultGrid items={paginated.items} onPlay={handlePlay} />
+          ) : (
+            <EmptyState
+              title={`No ${title.toLowerCase()} found for ${selectedTitle}`}
+              action={
+                selectedGenre.slug !== "all" ? (
+                  <Button variant="outline" className="rounded-lg" onClick={clearGenre}>
+                    Show all {title.toLowerCase()}
+                  </Button>
+                ) : service ? (
+                  <Button variant="outline" onClick={clearService}>
+                    Show all services
+                  </Button>
+                ) : undefined
+              }
+            />
+          )}
+
+          {!paginated.isLoading && paginated.items.length > 0 ? (
+            <Pagination
+              page={page}
+              currentPage={paginated.currentPage}
+              totalPages={paginated.totalPages}
+              canGoBack={paginated.canGoBack}
+              hasNextPage={paginated.hasNextPage}
+              onPrevious={() => updateCatalog({ page: page - 1 })}
+              onNext={() => updateCatalog({ page: page + 1 })}
+            />
+          ) : null}
+        </div>
       </main>
     </div>
   );

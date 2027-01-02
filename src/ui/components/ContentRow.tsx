@@ -15,6 +15,7 @@ interface WatchHistoryFields {
   completed?: boolean;
   source?: string;
   dub?: boolean;
+  note?: string;
 }
 
 interface ContentRowProps {

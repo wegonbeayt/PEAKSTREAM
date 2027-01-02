@@ -1,6 +1,30 @@
 import { Fragment, type ReactNode } from "react";
 import { Star } from "lucide-react";
 import { Badge, Button, Tabs, TabsList, TabsTrigger } from "@fishy/ui";
+import type { ContentType } from "@content/contentMetadata";
+
+/** The logo's play shape in a film's single frame, or in the front one of a stack of episodes. */
+export function TypeMark({ type, className = "" }: { type: ContentType; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 40 32"
+      fill="currentColor"
+      fillRule="evenodd"
+      aria-hidden="true"
+      className={className}
+    >
+      {type === "movie" ? (
+        <path d="M4 2H36A4 4 0 0 1 40 6V26A4 4 0 0 1 36 30H4A4 4 0 0 1 0 26V6A4 4 0 0 1 4 2ZM15 9.5V22.5L26 16Z" />
+      ) : (
+        <>
+          <path d="M12 0H37A3 3 0 0 1 40 3V21H37V5A2 2 0 0 0 35 3H12Z" opacity="0.4" />
+          <path d="M6 5H32A3 3 0 0 1 35 8V26H32V10A2 2 0 0 0 30 8H6Z" opacity="0.65" />
+          <path d="M3 10H27A3 3 0 0 1 30 13V29A3 3 0 0 1 27 32H3A3 3 0 0 1 0 29V13A3 3 0 0 1 3 10ZM11 15.5V26.5L20.5 21Z" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 export function SectionHeading({
   title,
@@ -259,11 +283,14 @@ export function EmptyState({
 
 export function PageHeader({
   title,
+  type,
   count,
   description,
   actions
 }: {
   title: string;
+  /** Adds the film or series mark. */
+  type?: ContentType;
   count?: number;
   description?: string;
   actions?: ReactNode;
@@ -272,7 +299,8 @@ export function PageHeader({
     <header data-fishy-page-header className="page-intro">
       <div className="min-w-0">
         <div>
-          <h1 className="title-display text-[clamp(2.25rem,3.6vw,3.5rem)] text-foreground sm:max-w-4xl">
+          <h1 className="title-display flex items-center gap-[0.35em] text-[clamp(2.25rem,3.6vw,3.5rem)] text-foreground sm:max-w-4xl">
+            {type ? <TypeMark type={type} className="h-[0.7em] w-auto shrink-0" /> : null}
             {title}
           </h1>
         </div>

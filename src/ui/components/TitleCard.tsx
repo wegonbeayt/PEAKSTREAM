@@ -16,6 +16,8 @@ interface TitleCardProps {
   minutesLeft?: number;
   seasonNumber?: number;
   episodeNumber?: number;
+  /** One line under the facts, such as why a title is suggested. */
+  note?: string;
   logo?: ReactNode;
   badge?: ReactNode;
   actions?: ReactNode;
@@ -34,6 +36,7 @@ export function TitleCard({
   minutesLeft,
   seasonNumber,
   episodeNumber,
+  note,
   logo,
   badge,
   actions
@@ -104,6 +107,7 @@ export function TitleCard({
                 ]
           }
         />
+        {note ? <p className="mt-1 truncate text-xs text-foreground/80">{note}</p> : null}
       </div>
     </>
   );

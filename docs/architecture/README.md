@@ -8,7 +8,7 @@ PeakStream has five practical module groups.
 
 ## Catalog
 
-`src/features/catalog/queries/` reads TMDB and IMDb data through `packages/providers/`, normalizes provider results into shared content types, and serves discovery hooks. `src/features/catalog/model/` holds catalog-facing types and policy.
+`src/features/catalog/queries/` reads TMDB and IMDb data through `packages/providers/`, normalizes provider results into shared content types, and serves discovery hooks. `src/features/catalog/model/` holds catalog-facing types and policy. `taste.ts` turns viewer state into taste and ranks picks; it has no storage or network access, so its tests need neither.
 
 ## Playback
 

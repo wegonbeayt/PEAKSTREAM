@@ -43,6 +43,25 @@ const recent = (field: string, filter: Query["params"], months?: number): Query[
   "vote_count.gte": 5
 });
 
+const daysAgo = (days: number) =>
+  new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+const NO_NEWS_OR_TALK = "10763,10764,10766,10767";
+
+/** Rows for the Films and Series pages, built on what sets each type apart: length and episodes. */
+export const TYPE_ROWS: Record<ContentType, Collection[]> = {
+  movie: [
+    row("just-released", "Just released", movie({ sort_by: POP, "primary_release_date.gte": daysAgo(60), "primary_release_date.lte": daysAgo(0), "vote_count.gte": 20 })),
+    row("short-films", "Done in 100 minutes", movie({ sort_by: POP, "with_runtime.gte": 60, "with_runtime.lte": 100, "vote_average.gte": 6.5, "vote_count.gte": 500 })),
+    row("great-films", "Films worth an evening", movie({ sort_by: TOP, "with_runtime.gte": 140, "vote_count.gte": 4000 }))
+  ],
+  tv: [
+    row("new-episodes", "New episodes this week", tv({ sort_by: POP, "air_date.gte": daysAgo(7), "air_date.lte": daysAgo(0), "vote_count.gte": 50, without_genres: NO_NEWS_OR_TALK })),
+    // TMDB type 2 is a miniseries.
+    row("finish-in-a-weekend", "Finish in a weekend", tv({ sort_by: POP, with_type: 2, "vote_average.gte": 7.5, "vote_count.gte": 200 })),
+    row("classic-series", "Series that started it all", tv({ sort_by: TOP, "first_air_date.lte": "2005-12-31", "vote_count.gte": 800 }))
+  ]
+};
+
 const releases = (filter: Query["params"], months?: number) => [
   movie(recent("primary_release_date", filter, months)),
   tv(recent("first_air_date", filter, months))
@@ -77,4 +96,4 @@ export const SERVICES: Collection[] = STREAMING_SERVICES.map(({ slug, name, tmdb
   row(`service-${slug}`, `New releases on ${name}`, ...releases({ with_watch_providers: tmdbId, watch_region: "US" }, 6))
 );
 
-export const ALL_COLLECTIONS: Collection[] = [...CURATED, ...STUDIOS, ...SERVICES, ANIMATION];
+export const ALL_COLLECTIONS: Collection[] = [...CURATED, ...TYPE_ROWS.movie, ...TYPE_ROWS.tv, ...STUDIOS, ...SERVICES, ANIMATION];

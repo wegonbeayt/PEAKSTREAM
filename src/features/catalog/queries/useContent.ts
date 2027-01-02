@@ -274,6 +274,22 @@ function useCancellableLoad<T>(
   return { value, isLoading, error };
 }
 
+/** Adds what a hero needs to a card: description, logo, trailer, and sharp artwork. */
+export async function loadFeatured(
+  card: ContentCard,
+  signal?: AbortSignal
+): Promise<ContentFeatured | null> {
+  const detail = await tmdbFor(card.type).details(card.tmdbId ?? "", apiKey(), signal);
+  return detail
+    ? {
+        ...card,
+        ...detail,
+        backdropUrl: detail.backdropUrl || card.backdropUrl || card.posterUrl,
+        trending: true
+      }
+    : null;
+}
+
 export function useHomepageContent() {
   const result = useCancellableLoad(
     true,
@@ -293,19 +309,7 @@ export function useHomepageContent() {
         .slice(0, 5)
         .map(cardFromTmdb)
         .filter((item): item is ContentCard => item !== null);
-      const featured = await Promise.all(
-        trendingCards.map(async (card): Promise<ContentFeatured | null> => {
-          const detail = await tmdbFor(card.type).details(card.tmdbId ?? "", apiKey(), signal);
-          return detail
-            ? ({
-                ...card,
-                ...detail,
-                backdropUrl: detail.backdropUrl || card.backdropUrl || card.posterUrl,
-                trending: true
-              } satisfies ContentFeatured)
-            : null;
-        })
-      );
+      const featured = await Promise.all(trendingCards.map((card) => loadFeatured(card, signal)));
       return {
         featured: featured.filter((item): item is ContentFeatured => item !== null),
         categories: [
