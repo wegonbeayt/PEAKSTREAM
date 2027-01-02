@@ -658,6 +658,11 @@
   z-index: var(--z-floating, 1020);
 }
 
+/* Above the header and the bottom bar, which otherwise cover the edge of a menu. */
+[data-base-ui-portal] *:has(> [data-slot="dropdown-menu-content"]) {
+  z-index: var(--z-menu);
+}
+
 body:has([data-content-modal="true"]) [data-base-ui-inert][role="presentation"] {
   backdrop-filter: none !important;
 }
