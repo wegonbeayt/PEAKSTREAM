@@ -345,7 +345,8 @@ export function ReleaseCalendarPage() {
               .map((item) => ({ contentId: item._id, title: item.title }))
           })
         });
-        const payload = (await response.json()) as AnimeTitleSchedule[] | { message?: string };
+        const payload = (await response.json().catch(() => ({}))) as
+          AnimeTitleSchedule[] | { message?: string };
         if (!response.ok)
           throw new Error(
             "message" in payload ? payload.message : "Anime release data is unavailable."
@@ -424,10 +425,7 @@ export function ReleaseCalendarPage() {
 
         {mode === "coming-up" ? (
           shows.length > 0 ? (
-            <BookmarkReleaseSection
-              items={shows}
-              onPlay={handlePlay}
-            />
+            <BookmarkReleaseSection items={shows} onPlay={handlePlay} />
           ) : (
             <EmptyState
               title="No saved series yet"

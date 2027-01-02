@@ -33,7 +33,8 @@ function loadAnimeReleaseSchedules(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ selected })
     });
-    const payload = (await response.json()) as AnimeReleaseScheduleEntry[] | { message?: string };
+    const payload = (await response.json().catch(() => ({}))) as
+      AnimeReleaseScheduleEntry[] | { message?: string };
     if (!response.ok) {
       throw new Error(
         !Array.isArray(payload) && payload.message
