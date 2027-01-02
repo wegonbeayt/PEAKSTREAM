@@ -9,12 +9,11 @@ interface TitleLogoProps {
   hasActions?: boolean;
 }
 
-/** Official title logo over landscape artwork. Loads once the card is on screen. */
-export function TitleLogo({ tmdbId, type, hasActions = false }: TitleLogoProps) {
+/** A card's details, loaded once it is on screen. */
+function useVisibleDetail(tmdbId: string | undefined, type: ContentType) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const { detail } = useContentDetail(tmdbId, type, visible, false);
+  const { detail, isLoading } = useContentDetail(tmdbId, type, visible, false);
 
   useEffect(() => {
     if (!ref.current) return;
@@ -26,6 +25,58 @@ export function TitleLogo({ tmdbId, type, hasActions = false }: TitleLogoProps) 
     observer.observe(ref.current);
     return () => observer.disconnect();
   }, []);
+
+  return { ref, detail, settled: !tmdbId || (visible && !isLoading) };
+}
+
+/** Title and facts on a wide card, in place of a caption below it. */
+export function WideCardTitle({
+  tmdbId,
+  type,
+  title,
+  year,
+  note
+}: {
+  tmdbId?: string;
+  type: ContentType;
+  title: string;
+  year?: number;
+  note?: string;
+}) {
+  const { ref, detail, settled } = useVisibleDetail(tmdbId, type);
+  const length = detail?.seasons
+    ? `${detail.seasons} ${detail.seasons === 1 ? "season" : "seasons"}`
+    : detail?.duration;
+
+  return (
+    <div
+      ref={ref}
+      className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 via-black/40 to-transparent p-4 pt-20 text-white sm:p-5 sm:pt-24"
+    >
+      <div
+        className={`max-w-[60%] transition-opacity duration-300 ${settled ? "opacity-100" : "opacity-0"}`}
+      >
+        {detail?.logoUrl ? (
+          <img
+            src={detail.logoUrl}
+            alt=""
+            className="h-12 w-full object-contain object-left-bottom sm:h-16"
+          />
+        ) : (
+          <p className="line-clamp-2 text-lg leading-tight font-bold sm:text-xl">{title}</p>
+        )}
+        <p className="mt-2.5 line-clamp-2 text-[0.8125rem] font-medium text-white/80">
+          {note ?? [length, year].filter(Boolean).join(", ")}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** Official title logo over landscape artwork. Loads once the card is on screen. */
+export function TitleLogo({ tmdbId, type, hasActions = false }: TitleLogoProps) {
+  const { ref, detail } = useVisibleDetail(tmdbId, type);
+  const [loaded, setLoaded] = useState(false);
 
   return (
     <div

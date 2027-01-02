@@ -6,7 +6,7 @@ import {
   type ContentType,
   type WatchHistoryItemMeta
 } from "@content/contentMetadata";
-import { buildTaste, leadingGenres, rankPicks } from "./taste";
+import { buildTaste, chooseArtwork, leadingGenres, rankPicks } from "./taste";
 
 const card = (id: number, genre: string[] = [], type: ContentType = "movie"): ContentCard => ({
   _id: makeContentId(type, id),
@@ -41,19 +41,16 @@ describe("buildTaste", () => {
     expect(leadingGenres(taste)).toEqual([]);
   });
 
-  it("raises genres that were watched, saved, or chosen, and counts the titles", () => {
+  it("raises genres that were watched, saved, or chosen", () => {
     const taste = buildTaste(
       "movie",
       [watched(1, ["Horror"], true), watched(2, ["Horror"])],
       [saved(3, ["Comedy"])],
       ["movie:crime", "tv:drama"]
     );
-    expect(taste.genres.find(({ slug }) => slug === "horror")).toMatchObject({ titles: 2 });
     expect(height(taste, "horror")).toBeGreaterThan(height(taste, "comedy"));
-    expect(taste.genres.find(({ slug }) => slug === "crime")).toMatchObject({
-      chosen: true,
-      titles: 0
-    });
+    expect(taste.genres.find(({ slug }) => slug === "crime")).toMatchObject({ chosen: true });
+    expect(height(taste, "crime")).toBeGreaterThan(0);
     expect(height(taste, "drama")).toBe(0); // chosen for series only
     expect(Math.max(...taste.genres.map((genre) => genre.height))).toBeLessThanOrEqual(1);
   });
@@ -81,6 +78,25 @@ describe("buildTaste", () => {
     expect(buildTaste("tv", [watched(4, [], true, "tv")], [], []).seeds[0]?.reason).toBe(
       "Because you watch Title 4"
     );
+  });
+});
+
+describe("chooseArtwork", () => {
+  const still = (id: number, genre: string[]) => ({ ...card(id, genre), backdropUrl: `/${id}` });
+
+  it("prefers a title's main genre and never shows one title twice", () => {
+    const blockbuster = still(1, ["Action", "Comedy"]);
+    expect(
+      chooseArtwork([
+        { slug: "action", label: "Action", cards: [blockbuster] },
+        {
+          slug: "comedy",
+          label: "Comedy",
+          cards: [blockbuster, still(2, ["Drama"]), still(3, ["Comedy"])]
+        },
+        { slug: "crime", label: "Crime", cards: [blockbuster] }
+      ])
+    ).toEqual({ action: "/1", comedy: "/3" });
   });
 });
 

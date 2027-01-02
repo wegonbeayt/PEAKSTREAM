@@ -7,10 +7,12 @@ import { useMyWatchHistory } from "@/features/library/useWatchHistory";
 import { readInterests, writeInterests } from "@/shared/storage/interestsStorage";
 import {
   buildTaste,
+  chooseArtwork,
   leadingGenres,
   rankPicks,
   type PickSource,
   type Taste,
+  type TasteGenre,
   type TastePick
 } from "../taste";
 import { loadFeatured } from "./useContent";
@@ -46,16 +48,17 @@ export function useTaste(type: ContentType) {
     [type, opened, interests]
   );
 
-  const toggleGenre = (slug: string) => {
-    const key = `${type}:${slug}`;
-    const next = interests.includes(key)
-      ? interests.filter((item) => item !== key)
-      : [...interests, key];
+  const save = (next: string[]) => {
     writeInterests(next);
     setInterests(next);
   };
+  const toggleGenre = (slug: string) => {
+    const key = `${type}:${slug}`;
+    save(interests.includes(key) ? interests.filter((item) => item !== key) : [...interests, key]);
+  };
+  const clearGenres = () => save(interests.filter((item) => !item.startsWith(`${type}:`)));
 
-  return { taste, basis, toggleGenre };
+  return { taste, basis, toggleGenre, clearGenres };
 }
 
 const loadGenre = (type: ContentType, query: string) =>
@@ -82,6 +85,34 @@ async function loadSources(type: ContentType, taste: Taste) {
   return { similar: await Promise.all(similar), popular: await Promise.all(popular) };
 }
 
+/** A still for each genre card. Undefined while loading. */
+export function useGenreArtwork(
+  type: ContentType,
+  genres: readonly TasteGenre[],
+  enabled: boolean
+) {
+  const [artwork, setArtwork] = useState<Record<string, string>>();
+
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    void Promise.all(
+      genres.map(async ({ slug, label, query }) => ({
+        slug,
+        label,
+        cards: await loadGenre(type, query)
+      }))
+    ).then((lists) => {
+      if (active) setArtwork(chooseArtwork(lists));
+    });
+    return () => {
+      active = false;
+    };
+  }, [type, enabled]);
+
+  return artwork;
+}
+
 /** Suggestions with the reason for each. Empty without any taste, undefined while loading. */
 export function useTastePicks(type: ContentType, { taste, known }: PickBasis) {
   const [sources, setSources] = useState<Awaited<ReturnType<typeof loadSources>>>();
@@ -101,17 +132,13 @@ export function useTastePicks(type: ContentType, { taste, known }: PickBasis) {
   }, [type, signature]);
 
   return useMemo(() => {
-    if (!sources) return { picks: undefined, because: [] };
+    if (!sources) return { picks: undefined, because: undefined };
     const picks = rankPicks(taste, [...sources.similar, ...sources.popular], known, MAX_PICKS);
     // Each title appears in one row only.
     const shown = new Set([...known, ...picks.map(({ card }) => card._id)]);
     const because = sources.similar
-      .map(({ reason, cards }) => ({
-        reason,
-        cards: cards.filter(({ _id }) => !shown.has(_id))
-      }))
-      .filter(({ cards }) => cards.length >= MIN_SIMILAR)
-      .slice(0, 2);
+      .map(({ reason, cards }) => ({ reason, cards: cards.filter(({ _id }) => !shown.has(_id)) }))
+      .find(({ cards }) => cards.length >= MIN_SIMILAR);
     return { picks, because };
   }, [sources, taste, known]);
 }

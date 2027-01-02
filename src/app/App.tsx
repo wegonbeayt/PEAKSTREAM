@@ -4,13 +4,20 @@ import { Header } from "@/ui/components/Header";
 import { Hero } from "@/ui/components/Hero";
 import { ContentRow } from "@/ui/components/ContentRow";
 import { ContinueWatchingRow } from "@/ui/components/ContinueWatchingRow";
+import { FranchisePanel } from "@/ui/components/FranchisePanel";
 import { RailSkeleton, SegmentedControl } from "@/ui/components/UXPrimitives";
 import {
   useHomepageContent,
   usePaginatedContent,
   useRecommendations
 } from "@/features/catalog/queries/useContent";
-import { HomeCollections, ServicePicker } from "@/features/collections/HomeCollections";
+import {
+  CollectionRow,
+  EditorsPicks,
+  ServicePicker,
+  Studios
+} from "@/features/collections/CollectionRows";
+import { ANIMATION, HOME_ROWS } from "@/features/collections/collections";
 import { useTrendingTopTen } from "@/features/catalog/queries/useTrendingTopTen";
 import type { ContentType } from "@content/contentMetadata";
 import { useContinueWatching } from "@/features/library/useWatchHistory";
@@ -41,12 +48,6 @@ export function App() {
     </>
   );
 }
-
-const CATEGORY_TITLES: Record<string, string> = {
-  movies: "Popular films",
-  tvshows: "Popular series",
-  new: "New releases"
-};
 
 function AnimeRow({ onPlay }: { onPlay: PlayHandler }) {
   const [media, setMedia] = useState<ContentType>("tv");
@@ -182,9 +183,8 @@ function HomepageContent({
               title="New releases"
               content={categories.find((cat) => cat.id === "new")?.content ?? []}
               onPlay={handlePlay}
+              shape="wide"
             />
-
-            <HomeCollections onPlay={handlePlay} />
 
             {recommendations.length > 0 && (
               <ContentRow
@@ -195,21 +195,14 @@ function HomepageContent({
               />
             )}
 
+            <EditorsPicks onPlay={handlePlay} />
+            <CollectionRow collection={HOME_ROWS.acclaimed} onPlay={handlePlay} />
+            <FranchisePanel type="movie" onPlay={handlePlay} />
+            <CollectionRow collection={HOME_ROWS.hiddenGems} shape="wide" onPlay={handlePlay} />
+            <CollectionRow collection={HOME_ROWS.mindBending} shape="poster" onPlay={handlePlay} />
+            <Studios onPlay={handlePlay} />
             <AnimeRow onPlay={handlePlay} />
-
-            {categories
-              .filter((cat) => cat.id !== "new")
-              .map((cat) => (
-                <ContentRow
-                  key={cat.id}
-                  title={CATEGORY_TITLES[cat.id] ?? cat.title}
-                  content={cat.content}
-                  onPlay={handlePlay}
-                  viewAllHref={
-                    cat.id === "movies" ? "/movies" : cat.id === "tvshows" ? "/tv-shows" : undefined
-                  }
-                />
-              ))}
+            <CollectionRow collection={ANIMATION} shape="poster" onPlay={handlePlay} />
           </div>
         )}
       </main>

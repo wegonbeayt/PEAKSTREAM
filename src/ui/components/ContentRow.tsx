@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@fishy/ui";
 import { MovieCard } from "./MovieCard";
+import type { TitleCardShape } from "./TitleCard";
 import { SectionHeading, SegmentedControl } from "./UXPrimitives";
 import { useDragScroll } from "./useDragScroll";
 import { useRailScroll } from "./useRailScroll";
@@ -23,6 +24,8 @@ interface ContentRowProps {
   content: Array<ContentCard & WatchHistoryFields>;
   onPlay?: PlayHandler;
   viewAllHref?: string;
+  /** Neighbouring rows should differ, so a page does not look the same all the way down. */
+  shape?: TitleCardShape;
   /** Shows the top ten as posters with large rank numerals. */
   ranked?: boolean;
   /** Full lists for the film/series tabs, when `content` is a short mixed list. */
@@ -42,6 +45,7 @@ export function ContentRow({
   content,
   onPlay,
   viewAllHref,
+  shape = "landscape",
   ranked = false,
   byType,
   filter
@@ -120,7 +124,13 @@ export function ContentRow({
             ? Array.from({ length: 5 }, (_, index) => (
                 <div
                   key={index}
-                  className="poster-skeleton mb-13 aspect-video w-[72vw] max-w-95 shrink-0 rounded-xl sm:w-80 xl:w-95"
+                  className={`poster-skeleton shrink-0 rounded-xl ${
+                    shape === "wide"
+                      ? "aspect-video w-[84vw] sm:w-[46%] lg:w-[31%]"
+                      : shape === "poster"
+                        ? "mb-13 aspect-2/3 w-[42vw] min-w-37 max-w-57 sm:w-46 lg:w-57"
+                        : "mb-13 aspect-video w-[72vw] max-w-95 sm:w-80 xl:w-95"
+                  }`}
                 />
               ))
             : null}
@@ -139,7 +149,7 @@ export function ContentRow({
                 <MovieCard content={item} onPlay={onPlay} />
               </div>
             ) : (
-              <MovieCard key={item._id} content={item} onPlay={onPlay} shape="landscape" />
+              <MovieCard key={item._id} content={item} onPlay={onPlay} shape={shape} />
             )
           )}
         </div>

@@ -16,6 +16,8 @@ Use these terms when describing code and tests.
 
 **Pick** is a suggested title together with the reason for it, such as "Because you saved Dune". Every reason names something the viewer really did. Never show an invented match score.
 
+**Franchise** is a story told over several titles, listed in release order. Film franchises come from TMDB collections or a keyword and grow by themselves. TMDB has no collections for series, so `franchises.ts` lists those titles by hand.
+
 ## Playback
 
 **Playback session** is the selected content, episode target, source list, selected provider, embed URL, resume position, and loading/error state needed by the video player.

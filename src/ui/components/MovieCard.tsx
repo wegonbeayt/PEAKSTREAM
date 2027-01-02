@@ -8,7 +8,7 @@ import {
 } from "@/features/library/useBookmark";
 import { ContentModal } from "./ContentModal";
 import { TitleCard, type TitleCardShape } from "./TitleCard";
-import { TitleLogo } from "./TitleLogo";
+import { TitleLogo, WideCardTitle } from "./TitleLogo";
 import { useCardBackdrop } from "@/features/catalog/queries/useContent";
 import { Badge, Button, toast } from "@fishy/ui";
 import type { PlayHandler } from "@/shared/navigation/watchNavigation";
@@ -73,7 +73,7 @@ export function MovieCard({
   >(undefined);
   const { backdropUrl, isLoading: backdropLoading } = useCardBackdrop(
     content,
-    shape === "landscape"
+    shape !== "poster"
   );
 
   const tmdbId = content.tmdbId && /^\d+$/.test(content.tmdbId) ? content.tmdbId : undefined;
@@ -203,9 +203,11 @@ export function MovieCard({
   const widthClass =
     layout === "grid"
       ? "w-full min-w-0"
-      : shape === "landscape"
-        ? "w-[72vw] max-w-95 sm:w-80 xl:w-95"
-        : "w-[42vw] min-w-37 max-w-57 sm:w-46 lg:w-57";
+      : shape === "wide"
+        ? "w-[84vw] sm:w-[46%] lg:w-[31%]"
+        : shape === "landscape"
+          ? "w-[72vw] max-w-95 sm:w-80 xl:w-95"
+          : "w-[42vw] min-w-37 max-w-57 sm:w-46 lg:w-57";
 
   return (
     <>
@@ -235,7 +237,11 @@ export function MovieCard({
           type={content.type}
           shape={shape}
           imageUrl={
-            shape === "landscape" ? (backdropUrl ?? content.posterUrl) : content.posterUrl
+            shape === "poster"
+              ? content.posterUrl
+              : shape === "wide"
+                ? (backdropUrl?.replace("/w780/", "/w1280/") ?? content.posterUrl)
+                : (backdropUrl ?? content.posterUrl)
           }
           imageLoading={backdropLoading}
           year={content.year}
@@ -246,14 +252,26 @@ export function MovieCard({
           episodeNumber={content.episodeNumber}
           note={content.note}
           logo={
-            shape === "landscape" && backdropUrl && tmdbId ? (
+            shape === "wide" ? (
+              <WideCardTitle
+                tmdbId={tmdbId}
+                type={content.type}
+                title={content.title}
+                year={content.year}
+                note={content.note}
+              />
+            ) : shape === "landscape" && backdropUrl && tmdbId ? (
               <TitleLogo tmdbId={tmdbId} type={content.type} hasActions />
             ) : null
           }
           badge={content.new ? <Badge className="h-6 text-[0.6875rem] font-bold">NEW</Badge> : null}
           actions={
             <div
-              className={`absolute inset-x-0 bottom-0 flex items-center gap-2 bg-linear-to-t from-black/75 to-transparent p-3 pt-12 transition-opacity duration-200 ${
+              className={`absolute bottom-0 flex items-center gap-2 transition-opacity duration-200 ${
+                shape === "wide"
+                  ? "right-0 p-4 sm:p-5"
+                  : "inset-x-0 bg-linear-to-t from-black/75 to-transparent p-3 pt-12"
+              } ${
                 showMobileActions ? "" : "max-md:hidden"
               } ${
                 suppressHoverEffects

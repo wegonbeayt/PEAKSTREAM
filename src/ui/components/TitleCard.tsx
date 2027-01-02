@@ -2,7 +2,8 @@ import { useState, type ReactNode } from "react";
 import type { ContentType } from "@content/contentMetadata";
 import { MetaLine, ScoreLabel } from "./UXPrimitives";
 
-export type TitleCardShape = "poster" | "landscape";
+/** `wide` is a large landscape card that carries its title and facts on the artwork. */
+export type TitleCardShape = "poster" | "landscape" | "wide";
 
 interface TitleCardProps {
   title: string;
@@ -87,6 +88,7 @@ export function TitleCard({
           </div>
         ) : null}
       </div>
+      {shape === "wide" ? null : (
       <div className="mt-3 min-w-0 px-0.5">
         <h3 className="truncate text-sm leading-tight font-semibold tracking-normal" title={displayTitle}>
           {title}
@@ -109,6 +111,7 @@ export function TitleCard({
         />
         {note ? <p className="mt-1 truncate text-xs text-foreground/80">{note}</p> : null}
       </div>
+      )}
     </>
   );
 }

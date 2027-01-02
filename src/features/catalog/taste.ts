@@ -14,8 +14,6 @@ export interface TasteGenre {
   query: string;
   /** The viewer picked it themselves. */
   chosen: boolean;
-  /** Watched and saved titles that count toward it. */
-  titles: number;
   /** 0 to 1: how much of the viewer's taste it makes up. */
   height: number;
 }
@@ -136,7 +134,6 @@ export function buildTaste(
         label,
         query: query ?? label,
         chosen,
-        titles: matching.length,
         weight: matching.reduce((sum, { weight }) => sum + weight, chosen ? WEIGHT.chosen : 0)
       };
     });
@@ -156,6 +153,25 @@ export function buildTaste(
         weight
       }))
   };
+}
+
+/**
+ * One still per genre. A title whose main genre it is comes first, and no title stands for two
+ * genres, because the week's biggest film is usually on top of several lists.
+ */
+export function chooseArtwork(
+  lists: ReadonlyArray<{ slug: string; label: string; cards: readonly ContentCard[] }>
+): Record<string, string> {
+  const used = new Set<ContentId>();
+  const artwork: Record<string, string> = {};
+  for (const { slug, label, cards } of lists) {
+    const free = cards.filter(({ _id, backdropUrl }) => backdropUrl && !used.has(_id));
+    const card = free.find(({ genre }) => sharesGenre(label, genre?.slice(0, 1))) ?? free[0];
+    if (!card?.backdropUrl) continue;
+    used.add(card._id);
+    artwork[slug] = card.backdropUrl;
+  }
+  return artwork;
 }
 
 /** The genres to look for new titles in: what the viewer chose first, then what they watch most. */

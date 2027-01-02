@@ -63,11 +63,13 @@ Archivo is self-hosted from `public/fonts/` and used for everything except the w
 - `TypeMark`: tells films and series apart without colour. A film is a single frame with the logo's play shape; a series is a stack of frames. It stands beside the page name on Films and Series.
 - `Hero`: on Home it shows tonight's features. With `page` it opens Films or Series: page name and genres at the top, then a reel of its titles. Films use upright posters; series use wide stills and add the `EpisodeGuide`.
 - `EpisodeGuide`: the next four episodes of the series in the hero, from where the viewer left off. Wide screens only.
-- `TasteRange`: the viewer's taste as a mountain range, one peak per genre. Height comes from watched and saved titles. Tapping a genre chooses it, which turns its lit side to `--primary`.
+- `GenrePicker`: genres to like on Films and Series, as landscape artwork with the genre's name. It is built like `ServiceRail`, and plus and check mean the same as on title cards. What the viewer watches most comes first.
 - `SectionHeading`: heading, fading rule, and actions on the right.
 - `SegmentedControl`: a short set of exclusive options, such as All, Films, Series.
-- `TitleCard`: artwork and caption for every title. `landscape` for rows and related titles, with the title's logo over the artwork, `poster` for grids and the Peak 10.
+- `TitleCard`: artwork and caption for every title, in three shapes. `landscape` is the standard row card, with the title's logo over the artwork. `poster` is for grids, the Peak 10, and some rows. `wide` is large, three to a screen, and carries its logo and facts on the artwork instead of a caption.
 - `ContentRow`: scrolling row with a type filter and previous and next buttons. `ranked` adds the outlined numerals.
+- Rhythm on Home, Films, and Series: neighbouring rows never use the same shape, and tile rows or the `FranchisePanel` break up the cards. Use `wide` for at most two rows on a page, for what deserves the most attention. Rather leave a row out than add another.
+- `FranchisePanel`: one franchise in release order. Its artwork and the next title to watch stand beside a numbered list that marks what was watched. It opens on the franchise the viewer watched last. Once per page.
 - `ServiceRail`: streaming service logos on Home, Films, and Series. Each opens the catalog filtered to that service. Logos live in `public/services/`.
 - `ServerChooser`: the row under the player with Reload player, Auto switch, the player type, and one chip per server. Chips are rounded rectangles and the active one is white. Servers are ranked, so they are labelled Main Server, Backup 1 to 5, then Server 1 onwards; the provider name is the tooltip.
 - `TitleChips`, `MetaLine`, `ScoreLabel`: score, year, and other facts.

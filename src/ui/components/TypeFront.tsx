@@ -8,8 +8,8 @@ import {
 } from "@fishy/ui";
 import { useTaste, useTastePicks, useTypeHero } from "@/features/catalog/queries/useTypeFront";
 import { useTrendingTopTen } from "@/features/catalog/queries/useTrendingTopTen";
-import { TYPE_ROWS } from "@/features/collections/collections";
-import { CollectionRow } from "@/features/collections/HomeCollections";
+import { NEW_ROW, TYPE_ROWS } from "@/features/collections/collections";
+import { CollectionRow } from "@/features/collections/CollectionRows";
 import { useContinueWatching } from "@/features/library/useWatchHistory";
 import { useAppSettings } from "@/features/settings/useAppSettings";
 import { MOVIE_GENRES, TV_GENRES } from "@/shared/config/mediaGenres";
@@ -17,9 +17,10 @@ import type { PlayHandler } from "@/shared/navigation/watchNavigation";
 import type { ContentType } from "@content/contentMetadata";
 import { ContentRow } from "./ContentRow";
 import { ContinueWatchingRow } from "./ContinueWatchingRow";
+import { FranchisePanel } from "./FranchisePanel";
+import { GenrePicker } from "./GenrePicker";
 import { Hero } from "./Hero";
-import { TasteRange } from "./TasteRange";
-import { SectionHeading, TypeMark } from "./UXPrimitives";
+import { TypeMark } from "./UXPrimitives";
 
 /** The page's own name over its hero, with a shortcut to every genre. */
 function PageBar({ type, title }: { type: ContentType; title: string }) {
@@ -58,7 +59,7 @@ interface TypeFrontProps {
 /** What opens the Films and Series pages: a hero, the viewer's taste, and rows of that type only. */
 export function TypeFront({ type, title, onPlay }: TypeFrontProps) {
   const { settings } = useAppSettings();
-  const { taste, basis, toggleGenre } = useTaste(type);
+  const { taste, basis, toggleGenre, clearGenres } = useTaste(type);
   const { picks, because } = useTastePicks(type, basis);
   const hero = useTypeHero(type, picks);
   const continueWatching = useContinueWatching(settings.showContinueWatchingRow, 100).filter(
@@ -92,13 +93,7 @@ export function TypeFront({ type, title, onPlay }: TypeFrontProps) {
         viewAllHref="/history"
       />
 
-      <section className="page-shell-wide py-6 sm:py-9">
-        <SectionHeading title={`Your taste in ${noun}`} />
-        <p className="-mt-2 mb-2 max-w-xl text-sm leading-6 text-muted-foreground">
-          Tap a genre you like to raise its peak. Watching and saving titles raises them too.
-        </p>
-        <TasteRange genres={taste.genres} onToggle={toggleGenre} />
-      </section>
+      <GenrePicker type={type} genres={taste.genres} onToggle={toggleGenre} onReset={clearGenres} />
 
       <ContentRow
         // New picks start from the first one instead of wherever the row was scrolled to.
@@ -106,11 +101,12 @@ export function TypeFront({ type, title, onPlay }: TypeFrontProps) {
         title={`${title} picked for you`}
         content={(picks ?? []).map(({ card, reason }) => ({ ...card, note: reason }))}
         onPlay={onPlay}
+        shape="wide"
       />
 
-      {because.map(({ reason, cards }) => (
-        <ContentRow key={reason} title={reason} content={cards} onPlay={onPlay} />
-      ))}
+      {because ? (
+        <ContentRow title={because.reason} content={because.cards} onPlay={onPlay} />
+      ) : null}
 
       <ContentRow
         title={`The Peak 10 ${noun} this week`}
@@ -119,8 +115,15 @@ export function TypeFront({ type, title, onPlay }: TypeFrontProps) {
         ranked
       />
 
-      {TYPE_ROWS[type].map((collection) => (
-        <CollectionRow key={collection.slug} collection={collection} onPlay={onPlay} />
+      <CollectionRow collection={NEW_ROW[type]} onPlay={onPlay} />
+      <FranchisePanel type={type} onPlay={onPlay} />
+      {TYPE_ROWS[type].map(([collection, shape]) => (
+        <CollectionRow
+          key={collection.slug}
+          collection={collection}
+          shape={shape}
+          onPlay={onPlay}
+        />
       ))}
     </>
   );

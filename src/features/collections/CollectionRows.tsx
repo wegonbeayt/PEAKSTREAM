@@ -3,14 +3,23 @@ import { Button } from "@fishy/ui";
 import { ServiceRail } from "@/ui/components/ServiceRail";
 import type { StreamingService } from "@/shared/config/streamingServices";
 import { ContentRow } from "@/ui/components/ContentRow";
+import type { TitleCardShape } from "@/ui/components/TitleCard";
 import { EmptyState, SectionHeading } from "@/ui/components/UXPrimitives";
 import { useNearViewport } from "@/ui/components/useNearViewport";
 import { useCuratedPicks } from "@/features/catalog/queries/useContent";
 import type { PlayHandler } from "@/shared/navigation/watchNavigation";
-import { ANIMATION, CURATED, SERVICES, STUDIOS, type Collection } from "./collections";
+import { SERVICES, STUDIOS, type Collection } from "./collections";
 import { useCollection } from "./useCollection";
 
-export function CollectionRow({ collection, onPlay }: { collection: Collection; onPlay: PlayHandler }) {
+export function CollectionRow({
+  collection,
+  shape,
+  onPlay
+}: {
+  collection: Collection;
+  shape?: TitleCardShape;
+  onPlay: PlayHandler;
+}) {
   const { ref, near } = useNearViewport<HTMLDivElement>();
   const { items, isLoading } = useCollection(collection, 1, near);
 
@@ -22,6 +31,7 @@ export function CollectionRow({ collection, onPlay }: { collection: Collection; 
         <ContentRow
           title={collection.title}
           content={items}
+          shape={shape}
           onPlay={onPlay}
           viewAllHref={`/collections/${collection.slug}`}
           filter={isLoading ? <></> : undefined}
@@ -31,7 +41,7 @@ export function CollectionRow({ collection, onPlay }: { collection: Collection; 
   );
 }
 
-function Studios({ onPlay }: { onPlay: PlayHandler }) {
+export function Studios({ onPlay }: { onPlay: PlayHandler }) {
   const [selected, setSelected] = useState<(typeof STUDIOS)[number]>();
   const [logos, setLogos] = useState<Record<number, string>>({});
   const { ref, near } = useNearViewport<HTMLElement>();
@@ -116,7 +126,7 @@ export function ServicePicker({ onPlay }: { onPlay: PlayHandler }) {
   );
 }
 
-function EditorsPicks({ onPlay }: { onPlay: PlayHandler }) {
+export function EditorsPicks({ onPlay }: { onPlay: PlayHandler }) {
   const { ref, near } = useNearViewport<HTMLDivElement>();
   const { movies, tv, isLoading } = useCuratedPicks({ enabled: near, anime: false });
   return (
@@ -124,23 +134,11 @@ function EditorsPicks({ onPlay }: { onPlay: PlayHandler }) {
       <ContentRow
         title="Editor's Picks"
         content={[...movies, ...tv]}
+        shape="poster"
         onPlay={onPlay}
         viewAllHref="/best"
         filter={isLoading ? <></> : undefined}
       />
     </div>
-  );
-}
-
-export function HomeCollections({ onPlay }: { onPlay: PlayHandler }) {
-  return (
-    <>
-      <EditorsPicks onPlay={onPlay} />
-      {CURATED.map((c) => (
-        <CollectionRow key={c.slug} collection={c} onPlay={onPlay} />
-      ))}
-      <Studios onPlay={onPlay} />
-      <CollectionRow collection={ANIMATION} onPlay={onPlay} />
-    </>
   );
 }
