@@ -78,7 +78,7 @@ export function FranchisePanel({ type, onPlay }: { type: ContentType; onPlay: Pl
               className="absolute inset-x-0 top-0 h-72 w-full object-cover object-[center_25%] lg:h-full"
             />
           ) : null}
-          <div className="absolute inset-x-0 top-0 h-72 bg-linear-to-t from-card via-card/40 to-transparent lg:h-full lg:bg-linear-to-r lg:from-background/95 lg:via-background/45" />
+          <div className="absolute inset-x-0 top-0 h-72 bg-linear-to-t from-card via-card/75 to-transparent lg:h-full lg:bg-linear-to-r lg:from-background/95 lg:via-background/45" />
 
           <div className="relative flex min-h-72 flex-col justify-end p-5 sm:p-7 lg:p-9">
             <h3 className="title-display text-[clamp(2rem,4vw,3.75rem)]">
@@ -114,7 +114,7 @@ export function FranchisePanel({ type, onPlay }: { type: ContentType; onPlay: Pl
 
           <ol
             ref={listRef}
-            className="no-scrollbar relative flex gap-3 overflow-x-auto p-5 pt-1 sm:px-7 lg:m-4 lg:block lg:overflow-x-hidden lg:overflow-y-auto lg:rounded-xl lg:border lg:border-foreground/12 lg:bg-background/70 lg:p-2 lg:backdrop-blur-md"
+            className="no-scrollbar relative flex gap-3 overflow-x-auto p-5 pt-1 sm:px-7 lg:m-4 lg:block lg:max-h-117 lg:self-end lg:overflow-x-hidden lg:overflow-y-auto lg:rounded-xl lg:border lg:border-foreground/12 lg:bg-background/70 lg:p-2 lg:backdrop-blur-md"
           >
             {items.map((item, index) => (
               <li key={item._id} className="w-36 shrink-0 lg:w-auto">

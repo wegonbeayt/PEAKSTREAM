@@ -98,6 +98,23 @@ describe("chooseArtwork", () => {
       ])
     ).toEqual({ action: "/1", comedy: "/3" });
   });
+
+  it("shows the best-rated title, and cartoons only for genres that are mostly cartoons", () => {
+    const cartoon = { ...still(1, ["Action & Adventure", "Animation"]), voteAverage: 9 };
+    const liveAction = { ...still(2, ["Action & Adventure"]), voteAverage: 7 };
+    const better = { ...still(3, ["Action & Adventure"]), voteAverage: 8 };
+    expect(
+      chooseArtwork([
+        {
+          slug: "action-adventure",
+          label: "Action & Adventure",
+          cards: [cartoon, liveAction, better]
+        },
+        { slug: "kids", label: "Kids", cards: [liveAction, cartoon] },
+        { slug: "mystery", label: "Mystery", cards: [still(4, ["Animation"])] }
+      ])
+    ).toEqual({ "action-adventure": "/3", kids: "/1", mystery: "/4" });
+  });
 });
 
 describe("rankPicks", () => {

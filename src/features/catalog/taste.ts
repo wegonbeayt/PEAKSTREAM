@@ -155,9 +155,11 @@ export function buildTaste(
   };
 }
 
+const isDrawn = ({ genre }: ContentCard) => sharesGenre("Animation", genre);
+
 /**
- * One still per genre. A title whose main genre it is comes first, and no title stands for two
- * genres, because the week's biggest film is usually on top of several lists.
+ * One still per genre: the best-rated title that has it as its main genre. No title stands for two
+ * genres, and a cartoon only stands for the genres that are mostly cartoons.
  */
 export function chooseArtwork(
   lists: ReadonlyArray<{ slug: string; label: string; cards: readonly ContentCard[] }>
@@ -166,7 +168,14 @@ export function chooseArtwork(
   const artwork: Record<string, string> = {};
   for (const { slug, label, cards } of lists) {
     const free = cards.filter(({ _id, backdropUrl }) => backdropUrl && !used.has(_id));
-    const card = free.find(({ genre }) => sharesGenre(label, genre?.slice(0, 1))) ?? free[0];
+    const fitting = sharesGenre(label, ["Animation", "Family", "Kids"])
+      ? free
+      : free.filter((card) => !isDrawn(card));
+    const main = fitting.filter(({ genre }) => sharesGenre(label, genre?.slice(0, 1)));
+    const pool = [main, fitting, free].find(({ length }) => length > 0) ?? [];
+    const [card] = [...pool].sort(
+      (left, right) => (right.voteAverage ?? 0) - (left.voteAverage ?? 0)
+    );
     if (!card?.backdropUrl) continue;
     used.add(card._id);
     artwork[slug] = card.backdropUrl;
