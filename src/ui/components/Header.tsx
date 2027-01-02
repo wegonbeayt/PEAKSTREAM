@@ -216,17 +216,19 @@ export function Header() {
               /
             </kbd>
           </Button>
-          <span className="mx-2 hidden h-5 w-px bg-foreground/14 lg:block" aria-hidden="true" />
           {install ? (
-            <Button
-              variant="ghost"
-              onClick={install}
-              aria-label="Install PeakStream"
-              className="gap-2 px-3 font-semibold text-foreground/85"
-            >
-              <Download className="size-4" />
-              <span className="hidden xl:inline">Install</span>
-            </Button>
+            <>
+              <span className="mx-2 hidden h-5 w-px bg-foreground/14 lg:block" aria-hidden="true" />
+              <Button
+                variant="ghost"
+                onClick={install}
+                aria-label="Install PeakStream"
+                className="gap-2 px-3 font-semibold text-foreground/85"
+              >
+                <Download className="size-4" />
+                <span className="hidden xl:inline">Install</span>
+              </Button>
+            </>
           ) : null}
         </div>
       </header>

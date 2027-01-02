@@ -1221,7 +1221,7 @@ export function BookmarkPage() {
               </div>
             </section>
 
-            <div className="sticky top-16 z-30 flex flex-col gap-3 rounded-xl border border-foreground/10 bg-background p-3 md:top-20 lg:flex-row lg:items-center lg:justify-between">
+            <div className="sticky top-16 z-30 flex flex-col gap-3 rounded-xl border border-foreground/10 bg-background p-3 md:top-20 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between 2xl:flex-nowrap">
               <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
                 <div className="relative min-w-0 flex-1 sm:max-w-sm">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -1262,7 +1262,7 @@ export function BookmarkPage() {
                   </TabsList>
                 </Tabs>
               </div>
-              <div className="flex items-center gap-2 overflow-x-auto">
+              <div className="flex items-center gap-2 overflow-x-auto lg:order-last lg:w-full 2xl:order-none 2xl:w-auto">
                 <span className="shrink-0 text-xs text-muted-foreground">Status</span>
                 <Tabs
                   value={statusFilter}
