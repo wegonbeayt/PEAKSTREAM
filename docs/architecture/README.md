@@ -1,6 +1,6 @@
 # Architecture map
 
-PeakStream has four practical module groups.
+PeakStream has five practical module groups.
 
 ## App and UI
 
@@ -13,6 +13,10 @@ PeakStream has four practical module groups.
 ## Playback
 
 `src/features/playback/` owns the playback session and diagnostics. `packages/providers/src/playback/` resolves stream sources, groups providers, chooses a source, and builds embed URLs. `src/ui/components/VideoPlayer.tsx` and `CustomVideoPlayer.tsx` consume the session.
+
+## Server code
+
+`api/` holds the Vercel functions and is the only server code that the live site runs. `packages/scraper/` resolves streams and proxies media for the custom player, and `functions/` mounts it on Cloudflare Pages. Every outbound request of the scraper goes through `packages/scraper/src/network/safeFetch.ts`.
 
 ## Viewer state
 

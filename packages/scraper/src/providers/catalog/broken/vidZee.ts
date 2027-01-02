@@ -1,4 +1,4 @@
-import { INSECURE_TLS } from "../../fetcher.ts";
+import { safeFetch } from "../../../network/safeFetch.ts";
 import { isHttpUrl, originHeaders, resolveMedia } from "../../media.ts";
 import type { Stream, StreamHeaders } from "../../../types.ts";
 
@@ -51,7 +51,7 @@ async function fetchText(url: string, headers: StreamHeaders): Promise<string | 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url, { headers, signal: controller.signal, ...INSECURE_TLS });
+    const response = await safeFetch(url, { headers, signal: controller.signal });
     const text = await response.text();
     return response.ok ? text : null;
   } catch {
@@ -160,14 +160,13 @@ async function probe(stream: Stream, headers: StreamHeaders): Promise<boolean> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(stream.url, {
+    const response = await safeFetch(stream.url, {
       headers: {
         "User-Agent": USER_AGENT,
         ...(Object.keys(headers).length ? headers : originHeaders(stream.url)),
         ...(stream.mediaType === "file" ? { Range: "bytes=0-1023" } : {})
       },
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     if (stream.mediaType === "hls") {
       const text = (await response.text()).replace(/^\uFEFF/, "").trimStart();

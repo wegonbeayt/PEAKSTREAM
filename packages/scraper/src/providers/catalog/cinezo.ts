@@ -1,3 +1,5 @@
+import { createLog } from "../../network/log.ts";
+import { safeFetch } from "../../network/safeFetch.ts";
 import { resolveMedia } from "../media.ts";
 import { isPlayableStream } from "../fetcher.ts";
 import type { Stream, StreamHeaders } from "../../types.ts";
@@ -5,7 +7,7 @@ import type { Stream, StreamHeaders } from "../../types.ts";
 const PLAYER_ORIGIN = "https://player.cinezo.live";
 const API_TIMEOUT_MS = 25_000;
 const SOURCE_CACHE_TTL_MS = 60_000;
-const log = (...args: unknown[]) => console.log("[cinezo]", ...args);
+const log = createLog("cinezo");
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
@@ -55,7 +57,7 @@ function parseRequest(target: string): Request | null {
 async function discoverSources(target: string): Promise<SourceOption[]> {
   if (sourceCache && sourceCache.expiresAt > Date.now()) return sourceCache.values;
   try {
-    const page = await fetch(target, {
+    const page = await safeFetch(target, {
       headers: { Accept: "text/html", Referer: `${PLAYER_ORIGIN}/`, "User-Agent": USER_AGENT },
       signal: AbortSignal.timeout(API_TIMEOUT_MS)
     });
@@ -67,7 +69,7 @@ async function discoverSources(target: string): Promise<SourceOption[]> {
     for (const path of scripts) {
       const scriptUrl = new URL(path, target);
       if (scriptUrl.origin !== PLAYER_ORIGIN) continue;
-      const response = await fetch(scriptUrl, {
+      const response = await safeFetch(scriptUrl, {
         headers: {
           Accept: "text/javascript,*/*",
           Referer: target,
@@ -199,7 +201,7 @@ async function fetchPayloads(url: string): Promise<unknown[]> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       headers: {
         Accept: "application/json, text/event-stream",
         "User-Agent":
@@ -210,13 +212,12 @@ async function fetchPayloads(url: string): Promise<unknown[]> {
     });
     log(`GET ${new URL(url).origin}${new URL(url).pathname} -> ${response.status}`);
     if (!response.ok) {
-      log("  response body:", (await response.text()).slice(0, 250));
+      log("  response body");
       return [];
     }
     const text = await response.text();
     const payloads = parsePayloads(text);
-    if (payloads.length === 0)
-      log("  response contained no JSON or SSE source events:", text.slice(0, 250));
+    if (payloads.length === 0) log("  response contained no JSON or SSE source events");
     else log(`  parsed ${payloads.length} JSON/SSE event(s)`);
     return payloads;
   } catch (error) {

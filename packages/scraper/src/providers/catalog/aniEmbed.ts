@@ -1,4 +1,4 @@
-import { INSECURE_TLS } from "../fetcher.ts";
+import { safeFetch, type SafeFetchInit } from "../../network/safeFetch.ts";
 import { isHttpUrl, originHeaders, resolveMedia } from "../media.ts";
 import type { Stream, StreamHeaders } from "../../types.ts";
 
@@ -73,11 +73,10 @@ async function fetchText(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       headers: requestHeaders(url, accept, headers),
       redirect: "follow",
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     return { response, text: await response.text() };
   } catch {
@@ -183,16 +182,15 @@ async function probeMedia(stream: Stream): Promise<boolean> {
   const headers = { ...stream.headers };
   if (stream.mediaType === "file") headers.Range = "bytes=0-1023";
   try {
-    const init: RequestInit = {
+    const init: SafeFetchInit = {
       headers: requestHeaders(stream.url, "text/html,application/json,*/*", headers),
       redirect: "follow",
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     };
-    let response = await fetch(stream.url, init);
+    let response = await safeFetch(stream.url, init);
     if ([401, 403, 404].includes(response.status)) {
       await response.body?.cancel().catch(() => undefined);
-      response = await fetch(stream.url, {
+      response = await safeFetch(stream.url, {
         ...init,
         headers: requestHeaders(stream.url, "text/html,application/json,*/*", {
           ...headers,

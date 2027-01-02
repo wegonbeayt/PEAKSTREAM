@@ -51,7 +51,7 @@ export async function resolveMegaVid(target: string): Promise<Stream | null> {
     const response = await fetchProvider(
       sourceUrl.href,
       { Referer: `${ORIGIN}/` },
-      controller.signal
+      { signal: controller.signal }
     );
     if (!response.ok) return null;
     const payload: unknown = await response.json().catch(() => null);

@@ -45,7 +45,8 @@ function parseSegment(value: unknown): ScraperSegment | undefined {
   return value.end > value.start ? { start: value.start, end: value.end } : undefined;
 }
 
-function parseStream(value: unknown): ScrapedStream | null {
+/** The scraper answers with addresses relative to itself. */
+function parseStream(value: unknown, baseUrl: string): ScrapedStream | null {
   if (
     !isRecord(value) ||
     typeof value.streamUrl !== "string" ||
@@ -59,7 +60,7 @@ function parseStream(value: unknown): ScrapedStream | null {
         isRecord(track) && typeof track.file === "string" && track.file
           ? [
               {
-                file: track.file,
+                file: new URL(track.file, `${baseUrl}/`).href,
                 ...(typeof track.label === "string" ? { label: track.label } : {})
               }
             ]
@@ -70,7 +71,7 @@ function parseStream(value: unknown): ScrapedStream | null {
   return {
     name: typeof value.name === "string" ? value.name : "Stream",
     ...(typeof value.sourceKey === "string" ? { sourceKey: value.sourceKey } : {}),
-    streamUrl: value.streamUrl,
+    streamUrl: new URL(value.streamUrl, `${baseUrl}/`).href,
     mediaType: value.mediaType,
     tracks,
     ...(parseSegment(value.intro) ? { intro: parseSegment(value.intro) } : {}),
@@ -107,7 +108,10 @@ export function createScraperClient(options: {
     async scrape(url, signal) {
       const value = await request("/api/scrape", { url }, signal);
       if (!isRecord(value)) return { source: null, sourceOptions: [] };
-      return { source: parseStream(value), sourceOptions: parseSourceOptions(value.sourceOptions) };
+      return {
+        source: parseStream(value, baseUrl),
+        sourceOptions: parseSourceOptions(value.sourceOptions)
+      };
     },
     async scrapeFirstWorking(urls, signal) {
       const response = await fetcher(`${baseUrl}/api/scrape/auto`, {
@@ -120,13 +124,13 @@ export function createScraperClient(options: {
       const value: unknown = await response.json();
       if (!isRecord(value)) return { source: null, sourceOptions: [] };
       return {
-        source: parseStream(value),
+        source: parseStream(value, baseUrl),
         sourceOptions: parseSourceOptions(value.sourceOptions),
         ...(typeof value.resolvedUrl === "string" ? { resolvedUrl: value.resolvedUrl } : {})
       };
     },
     async resolveSource(url, source, signal) {
-      return parseStream(await request("/api/scrape/source", { url, source }, signal));
+      return parseStream(await request("/api/scrape/source", { url, source }, signal), baseUrl);
     }
   };
 }

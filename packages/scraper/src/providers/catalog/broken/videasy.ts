@@ -1,7 +1,9 @@
-import { INSECURE_TLS } from "../../fetcher.ts";
+import { createLog } from "../../../network/log.ts";
+import { safeFetch } from "../../../network/safeFetch.ts";
 import { isHttpUrl, originHeaders, resolveMedia } from "../../media.ts";
 import type { Stream, StreamHeaders } from "../../../types.ts";
 
+const log = createLog("videasy");
 const HOST = "player.videasy.net";
 const TMDB_API = "https://api.themoviedb.org/3";
 const TMDB_API_KEY = "84259f99204eeb7d45c7e3d8e36c6123";
@@ -60,21 +62,20 @@ async function fetchText(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       method: body === undefined ? "GET" : "POST",
       headers: body === undefined ? headers : { ...headers, "Content-Type": "application/json" },
       ...(body === undefined ? {} : { body }),
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     const text = await response.text();
-    console.log(
-      `[videasy] ${body === undefined ? "GET" : "POST"} ${url} -> ${response.status} (${response.headers.get("content-type") ?? ""})`
+    log(
+      `${body === undefined ? "GET" : "POST"} ${url} -> ${response.status} (${response.headers.get("content-type") ?? ""})`
     );
-    if (!response.ok) console.log(`[videasy] response body: ${text.slice(0, 180)}`);
+    if (!response.ok) log("response was not ok");
     return text || null;
   } catch (error) {
-    console.log(`[videasy] request failed: ${error instanceof Error ? error.message : error}`);
+    log(`request failed: ${error instanceof Error ? error.message : error}`);
     return null;
   } finally {
     clearTimeout(timer);
@@ -87,7 +88,7 @@ async function fetchJson(url: string, headers: StreamHeaders): Promise<unknown |
   try {
     return JSON.parse(text) as unknown;
   } catch {
-    console.log(`[videasy] response was not JSON: ${text.slice(0, 180)}`);
+    log("response was not JSON");
     return null;
   }
 }
@@ -130,7 +131,7 @@ async function loadSeed(tmdbId: string): Promise<string | null> {
   url.searchParams.set("mediaId", tmdbId);
   const value = await fetchJson(url.href, API_HEADERS);
   if (!isRecord(value) || typeof value.seed !== "string" || value.seed.length === 0) {
-    console.log("[videasy] seed response did not contain a seed");
+    log("seed response did not contain a seed");
     return null;
   }
   return value.seed;
@@ -156,7 +157,7 @@ async function decryptPayload(blob: string, tmdbId: string, seed: string): Promi
     if (!isRecord(value) || value.status !== 200) return null;
     return value.result;
   } catch {
-    console.log("[videasy] decoder response was not JSON:", text.slice(0, 180));
+    log("decoder response was not JSON");
     return null;
   }
 }
@@ -188,21 +189,18 @@ async function probe(stream: Stream): Promise<boolean> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(stream.url, {
+    const response = await safeFetch(stream.url, {
       headers: {
         "User-Agent": USER_AGENT,
         ...stream.headers,
         ...(stream.mediaType === "file" ? { Range: "bytes=0-1023" } : {})
       },
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     if (stream.mediaType === "hls") {
       const body = (await response.text()).replace(/^\uFEFF/, "").trimStart();
       const playable = response.ok && body.startsWith("#EXTM3U");
-      console.log(
-        `[videasy] HLS probe ${response.status}: ${playable ? "valid playlist" : body.slice(0, 120)}`
-      );
+      log(`HLS probe ${response.status}: ${playable ? "valid playlist" : "not a playlist"}`);
       return playable;
     }
     const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
@@ -210,12 +208,10 @@ async function probe(stream: Stream): Promise<boolean> {
     const playable =
       (response.status === 200 || response.status === 206) &&
       !/text\/|html|json|xml/.test(contentType);
-    console.log(
-      `[videasy] file probe ${response.status} ${contentType}: ${playable ? "valid file" : "rejected"}`
-    );
+    log(`file probe ${response.status} ${contentType}: ${playable ? "valid file" : "rejected"}`);
     return playable;
   } catch (error) {
-    console.log(`[videasy] media probe failed: ${error instanceof Error ? error.message : error}`);
+    log(`media probe failed: ${error instanceof Error ? error.message : error}`);
     return false;
   } finally {
     clearTimeout(timer);
@@ -236,7 +232,7 @@ async function resolveServer(
   if (!blob || blob.length < 10) return null;
   const decrypted = await decryptPayload(blob, request.id, seed);
   const sources = readSources(decrypted);
-  console.log(`[videasy] ${server.name}: decrypted ${sources.length} source(s)`);
+  log(`${server.name}: decrypted ${sources.length} source(s)`);
   for (const source of sources) {
     if (/\/(?:demo-video|sample-video)\.mp4(?:[?#]|$)/i.test(source.url)) continue;
     const stream = resolveMedia(source.url, server.url, source.type);
@@ -254,22 +250,19 @@ async function resolveServer(
 export async function resolveVideasy(target: string): Promise<Stream | null> {
   const request = parseRequest(target);
   if (!request) return null;
-  console.log(
-    `[videasy] resolving ${request.type} ${request.id}${request.type === "tv" ? ` S${request.season}E${request.episode}` : ""}`
+  log(
+    `resolving ${request.type} ${request.id}${request.type === "tv" ? ` S${request.season}E${request.episode}` : ""}`
   );
   const metadata = await loadMetadata(request);
   if (!metadata.title || !metadata.year) {
-    console.log("[videasy] TMDB metadata is missing a title or year");
+    log("TMDB metadata is missing a title or year");
     return null;
   }
   const seed = await loadSeed(request.id);
   if (!seed) return null;
   const attempts = SERVERS.map((server) =>
     resolveServer(request, metadata, seed, server).catch((error) => {
-      console.log(
-        `[videasy] ${server.name} failed:`,
-        error instanceof Error ? error.message : error
-      );
+      log(`${server.name} failed:`, error instanceof Error ? error.message : error);
       return null;
     })
   );
@@ -277,6 +270,6 @@ export async function resolveVideasy(target: string): Promise<Stream | null> {
     const stream = await attempt;
     if (stream) return stream;
   }
-  console.log("[videasy] no verified stream found");
+  log("no verified stream found");
   return null;
 }

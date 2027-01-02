@@ -16,6 +16,10 @@
     "./pages-handler": {
       "types": "./dist/proxy/pagesHandler.d.ts",
       "import": "./dist/proxy/pagesHandler.js"
+    },
+    "./rate-limit": {
+      "types": "./dist/proxy/rateLimit.d.ts",
+      "import": "./dist/proxy/rateLimit.js"
     }
   },
   "type": "module",

@@ -29,7 +29,18 @@ export default defineConfig({
         find: /^@fishy\/providers\/proxy$/,
         replacement: r("./packages/providers/src/proxy/index.ts")
       },
-      { find: /^@fishy\/providers\/(.*)$/, replacement: `${r("./packages/providers/src")}/$1.ts` }
+      {
+        find: /^@fishy\/providers\/(.*)$/,
+        replacement: `${r("./packages/providers/src")}/$1/index.ts`
+      },
+      {
+        find: /^@fishy\/scraper\/pages-handler$/,
+        replacement: r("./packages/scraper/src/proxy/pagesHandler.ts")
+      },
+      {
+        find: /^@fishy\/scraper\/rate-limit$/,
+        replacement: r("./packages/scraper/src/proxy/rateLimit.ts")
+      }
     ]
   },
   test: {

@@ -1,4 +1,5 @@
-import { INSECURE_TLS } from "../fetcher.ts";
+import { createLog } from "../../network/log.ts";
+import { safeFetch } from "../../network/safeFetch.ts";
 import { isHttpUrl, resolveMedia } from "../media.ts";
 import type { Stream, StreamHeaders } from "../../types.ts";
 
@@ -24,12 +25,7 @@ type Request = {
   server: ServerId;
 };
 
-const log = (...args: unknown[]) => console.log("[megaplay]", ...args);
-
-function preview(value: unknown): string {
-  const text = typeof value === "string" ? value : JSON.stringify(value);
-  return (text ?? "undefined").slice(0, 300);
-}
+const log = createLog("megaplay");
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -67,11 +63,11 @@ async function fetchText(
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const started = Date.now();
   try {
-    const response = await fetch(url, { headers, signal: controller.signal });
+    const response = await safeFetch(url, { headers, signal: controller.signal });
     log(`${label} GET ${url} -> ${response.status} (${Date.now() - started}ms)`);
     const body = await response.text();
     if (!response.ok) {
-      log("  body:", preview(body));
+      log("  body");
       return null;
     }
     return body;
@@ -144,7 +140,7 @@ async function readSourceFile(payload: unknown): Promise<string | null> {
   if (!isRecord(payload)) return null;
   if (typeof payload.enc === "string") {
     const decrypted = await decryptSources(payload.enc);
-    log("  decrypted:", preview(decrypted));
+    log("  decrypted");
     return isRecord(decrypted) && typeof decrypted.file === "string" ? decrypted.file : null;
   }
   const sources = payload.sources;
@@ -198,15 +194,14 @@ async function probeMedia(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       headers: requestHeaders,
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     if (mediaType === "hls") {
       const body = (await response.text()).replace(/^\uFEFF/, "");
       const ok = response.ok && body.startsWith("#EXTM3U");
-      log(`  probe hls -> ${response.status}${ok ? " ok" : ` bad: ${preview(body)}`}`);
+      log(`  probe hls -> ${response.status}${ok ? " ok" : " bad"}`);
       return ok;
     }
     const contentType = response.headers.get("content-type") ?? "";
@@ -271,7 +266,7 @@ async function resolveServer(request: Request, server: ServerId): Promise<Stream
   if (!html) return null;
   const dataId = findDataId(html);
   if (!dataId) {
-    log("  no data-id in embed page:", preview(html));
+    log("  no data-id in embed page");
     return null;
   }
   log("  data-id:", dataId);
@@ -288,7 +283,7 @@ async function resolveServer(request: Request, server: ServerId): Promise<Stream
     }
   );
   if (!body) return null;
-  log("  raw payload:", preview(body));
+  log("  raw payload");
   let payload: unknown;
   try {
     payload = JSON.parse(body);

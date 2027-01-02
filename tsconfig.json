@@ -38,6 +38,7 @@
       "@fishy/scraper": ["./packages/scraper/src/index.ts"],
       "@fishy/scraper/client": ["./packages/scraper/src/client.ts"],
       "@fishy/scraper/pages-handler": ["./packages/scraper/src/proxy/pagesHandler.ts"],
+      "@fishy/scraper/rate-limit": ["./packages/scraper/src/proxy/rateLimit.ts"],
       "@fishy/mobile": ["./packages/mobile/src/index.ts"],
       "@fishy/mobile/*": ["./packages/mobile/src/*"],
       "react": ["./node_modules/@types/react"],

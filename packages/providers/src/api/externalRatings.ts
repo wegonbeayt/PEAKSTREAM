@@ -13,7 +13,7 @@ export async function handleExternalRatingsRequest(
     );
   }
   const imdbId = new URL(request.url).searchParams.get("imdbId");
-  if (!imdbId || !/^tt\d+$/.test(imdbId)) {
+  if (!imdbId || !/^tt\d{1,12}$/.test(imdbId)) {
     return Response.json({ message: "An IMDb ID is required." }, { status: 400 });
   }
   const apiKey = env.OMDB_API_KEY?.trim();

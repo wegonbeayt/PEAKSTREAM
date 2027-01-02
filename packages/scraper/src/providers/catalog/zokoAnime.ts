@@ -64,7 +64,9 @@ export async function resolveZokoAnime(target: string): Promise<Stream | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetchProvider(pageUrl.href, originHeaders(ORIGIN), controller.signal);
+    const response = await fetchProvider(pageUrl.href, originHeaders(ORIGIN), {
+      signal: controller.signal
+    });
     if (!response.ok) return null;
     const html = await response.text();
     const encoded = html.match(/window\.__P\s*=\s*["']([^"']+)["']/)?.[1];

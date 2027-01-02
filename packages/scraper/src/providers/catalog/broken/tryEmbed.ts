@@ -1,4 +1,4 @@
-import { INSECURE_TLS } from "../../fetcher.ts";
+import { safeFetch, type SafeFetchInit } from "../../../network/safeFetch.ts";
 import { resolveMedia } from "../../media.ts";
 import type { Stream } from "../../../types.ts";
 
@@ -34,16 +34,15 @@ function parseRequest(target: string): AnimeRequest | null {
   }
 }
 
-async function fetchPage(url: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(url, {
+async function fetchPage(url: string, init: SafeFetchInit = {}): Promise<Response> {
+  return safeFetch(url, {
     ...init,
     headers: {
       "User-Agent": USER_AGENT,
       Accept: "application/json, text/html, */*",
       ...init.headers
     },
-    redirect: "follow",
-    ...INSECURE_TLS
+    redirect: "follow"
   });
 }
 
@@ -106,10 +105,9 @@ async function probe(stream: Stream, request: AnimeRequest): Promise<boolean> {
       Referer: request.url.href,
       ...stream.headers
     });
-    const response = await fetch(stream.url, {
+    const response = await safeFetch(stream.url, {
       headers,
-      redirect: "follow",
-      ...INSECURE_TLS
+      redirect: "follow"
     });
     if (!response.ok && response.status !== 206) {
       console.log(`[tryembed] media probe HTTP ${response.status}`);

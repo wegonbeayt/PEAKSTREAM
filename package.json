@@ -28,7 +28,6 @@
   },
   "dependencies": {
     "@capacitor/android": "8.5.3",
-    "@capacitor/cli": "8.5.3",
     "@capacitor/core": "8.5.3",
     "@fishy/mobile": "workspace:*",
     "@fishy/ui": "git+https://github.com/official-notfishvr/fishy-ui.git",
@@ -44,6 +43,7 @@
     "react-router-dom": "7.18.8"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.5.3",
     "@tailwindcss/vite": "4.3.3",
     "@types/bun": "1.4.2",
     "@types/react": "19.3.0",
@@ -60,9 +60,10 @@
   },
   "overrides": {
     "cross-spawn": "7.1.2",
-    "glob": "13.0.7",
+    "glob": "15.0.21",
     "semver": "7.8.6",
-    "tar": "7.5.24"
+    "tar": "8.2.5",
+    "uuid": "11.1.1"
   },
   "patchedDependencies": {
     "artplayer-plugin-anime4k@0.1.3": "patches/artplayer-plugin-anime4k@0.1.3.patch"

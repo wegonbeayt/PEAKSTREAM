@@ -9,13 +9,21 @@ import { resolveMegaVid } from "./catalog/megaVid.ts";
 import { resolvePeachify } from "./catalog/broken/peachify.ts";
 import { resolveVaplayer } from "./catalog/broken/vaplayer.ts";
 import { resolveVideasy } from "./catalog/broken/videasy.ts";
-import { getVidLoveSourceOptions, resolveVidLove, resolveVidLoveSource } from "./catalog/vidLove.ts";
+import {
+  getVidLoveSourceOptions,
+  resolveVidLove,
+  resolveVidLoveSource
+} from "./catalog/vidLove.ts";
 import { resolveVidNest } from "./catalog/vidNest.ts";
 import { resolveVidRock } from "./catalog/vidRock.ts";
 import { resolveVixSrc } from "./catalog/broken/vixSrc.ts";
 import { resolveVidZee } from "./catalog/broken/vidZee.ts";
 import { resolveVidZen } from "./catalog/vidZen.ts";
-import { getVidBoltSourceOptions, resolveVidBolt, resolveVidBoltSource } from "./catalog/vidBolt.ts";
+import {
+  getVidBoltSourceOptions,
+  resolveVidBolt,
+  resolveVidBoltSource
+} from "./catalog/vidBolt.ts";
 import { getVidySourceOptions, resolveVidy, resolveVidySource } from "./catalog/vidy.ts";
 import { resolveVidFast } from "./catalog/broken/vidFast.ts";
 import { resolveAniEmbed } from "./catalog/aniEmbed.ts";
@@ -29,6 +37,11 @@ import {
   resolveDonghuaStreamSource
 } from "./catalog/donghuaStream.ts";
 import type { Stream, StreamSourceOption } from "../types.ts";
+import { createLog } from "../network/log.ts";
+import { parsePublicUrl } from "../network/safeFetch.ts";
+import { TtlCache } from "../network/ttlCache.ts";
+
+const log = createLog("scraper");
 
 export type Provider = {
   id: string;
@@ -187,13 +200,7 @@ const donghuaStreamProvider: Provider = {
   resolveSource: resolveDonghuaStreamSource
 };
 
-const genericProvider: Provider = {
-  id: "direct-fetch",
-  matches: () => true,
-  resolve: resolveProvider
-};
-
-export const providers: readonly Provider[] = [
+const siteProviders: readonly Provider[] = [
   oneOneOneMoviesProvider,
   vidNestProvider,
   megaPlayProvider,
@@ -214,12 +221,45 @@ export const providers: readonly Provider[] = [
   cinezoProvider,
   tryEmbedProvider,
   filmuProvider,
-  donghuaStreamProvider,
-  genericProvider
+  donghuaStreamProvider
 ];
 
-const RESULT_TTL_MS = 30_000;
-const recent = new Map<string, { promise: Promise<Stream | null>; expires: number }>();
+/** Players that the site embeds but that have no resolver of their own. */
+const OTHER_PLAYER_HOSTS: ReadonlySet<string> = new Set([
+  "cinesrc.st",
+  "ok.ru",
+  "vidcore.to",
+  "vidhawk.buzz",
+  "vidlux.xyz",
+  "vidsrc.mov",
+  "vidsrc.to",
+  "vidup.to",
+  "www.2embed.cc",
+  "zxcstream.xyz"
+]);
+
+const genericProvider: Provider = {
+  id: "direct-fetch",
+  matches: (url) =>
+    OTHER_PLAYER_HOSTS.has(url.hostname) || siteProviders.some((provider) => provider.matches(url)),
+  resolve: resolveProvider
+};
+
+export const providers: readonly Provider[] = [...siteProviders, genericProvider];
+
+/** Visitors choose the address that gets scraped, so it has to belong to a known player. */
+export function isPlayerUrl(target: string): boolean {
+  try {
+    const url = parsePublicUrl(target);
+    return url.protocol === "https:" && !url.port && genericProvider.matches(url);
+  } catch {
+    return false;
+  }
+}
+
+const recent = new TtlCache<Promise<Stream | null>>(30_000, 500);
+/** How long to keep looking for a player that works. */
+const AUTO_BUDGET_MS = 60_000;
 
 async function runProviders(target: string): Promise<Stream | null> {
   const url = new URL(target);
@@ -228,23 +268,19 @@ async function runProviders(target: string): Promise<Stream | null> {
     try {
       const stream = await provider.resolve(target);
       if (stream) return stream;
-      console.warn(`[scraper] ${provider.id} returned no stream for ${url.origin}${url.pathname}`);
+      log(`${provider.id} returned no stream for`, target);
     } catch (error) {
-      console.error(
-        `[scraper] ${provider.id} failed for ${url.origin}${url.pathname}:`,
-        error instanceof Error ? error.message : error
-      );
+      log(`${provider.id} failed for`, target, error);
     }
   }
-  console.warn(`[scraper] no provider resolved ${url.origin}${url.pathname}`);
   return null;
 }
 
 export async function resolveWithProviders(target: string): Promise<Stream | null> {
   const existing = recent.get(target);
-  if (existing && existing.expires > Date.now()) return existing.promise;
+  if (existing) return existing;
   const promise = runProviders(target);
-  recent.set(target, { promise, expires: Date.now() + RESULT_TTL_MS });
+  recent.set(target, promise);
   promise.then(
     (stream) => {
       if (!stream) recent.delete(target);
@@ -255,29 +291,19 @@ export async function resolveWithProviders(target: string): Promise<Stream | nul
 }
 
 export async function resolveFirstWorkingWithProviders(
-  targets: string[]
+  targets: string[],
+  signal?: AbortSignal
 ): Promise<{ target: string; stream: Stream; sourceOptions: StreamSourceOption[] } | null> {
+  const deadline = Date.now() + AUTO_BUDGET_MS;
   for (const target of targets) {
-    let url: URL;
-    try {
-      url = new URL(target);
-    } catch {
-      continue;
-    }
-    if (url.protocol !== "http:" && url.protocol !== "https:") continue;
-
-    const stream = await resolveWithProviders(target).catch((error) => {
-      console.error(
-        `[scraper] candidate resolution failed for ${url.origin}${url.pathname}:`,
-        error
-      );
+    if (signal?.aborted || Date.now() > deadline) break;
+    const stream = await resolveWithProviders(target).catch((error: unknown) => {
+      log("candidate resolution failed for", target, error);
       return null;
     });
     if (!stream) continue;
     if (!(await isPlayableStream(stream))) {
-      console.warn(
-        `[scraper] candidate stream failed playback probe: ${url.origin}${url.pathname}`
-      );
+      log("candidate stream failed playback probe:", target);
       continue;
     }
     const sourceOptions = await getSourceOptionsWithProviders(target).catch(() => []);

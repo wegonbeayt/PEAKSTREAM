@@ -14,7 +14,7 @@ the package.
 ```ts
 import { createScraperClient } from "@fishy/scraper/client";
 
-const scraper = createScraperClient({ baseUrl: "https://scraper.example.com" });
+const scraper = createScraperClient({ baseUrl: window.location.origin });
 const result = await scraper.scrape(embedUrl, signal);
 const stream = result.source;
 const options = result.sourceOptions;
@@ -31,9 +31,31 @@ multiple servers. Both calls accept an optional `AbortSignal`.
 
 ## Run the server
 
-The default export from `@fishy/scraper` is the Hono app. Deploy it with a Bun
-server or mount it in a Hono application. It exposes stream resolution,
-alternate source resolution, and media proxy routes.
+The default export from `@fishy/scraper` is the Hono app. Mount it under the same origin as the
+website: other origins cannot read its answers. It exposes stream resolution, alternate source
+resolution, and media proxy routes. Pass these values with each request:
+
+```ts
+app.fetch(request, {
+  // At least 32 random characters, the same on every instance. Keep it secret.
+  PROXY_SIGNING_SECRET: process.env.PROXY_SIGNING_SECRET,
+  // The visitor's address as the host reports it. Limits are counted per address.
+  CLIENT_IP: addressFromTheHost
+});
+```
+
+`bun run dev` listens on this computer only and makes its own secret.
+
+## Security rules
+
+- Every outbound request goes through `safeFetch`. It refuses private addresses, checks each
+  redirect, connects to the address that it checked, and always verifies certificates. A test fails
+  when other code calls `fetch`.
+- The scrape routes only visit players listed in `providers/catalog.ts`. Add a new player's host
+  there.
+- The media proxies only serve links that this server signed, and those links expire.
+- Proxied content is never served as a web page.
+- Log through `createLog`, which drops paths and queries.
 
 ## Known to work
 

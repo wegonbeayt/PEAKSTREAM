@@ -18,4 +18,10 @@ export type StreamSourceOption = {
   name: string;
 };
 
-export type ScrapeBindings = Record<string, never>;
+/** What the server around this package has to pass to `app.fetch`. */
+export type ScrapeBindings = {
+  /** At least 32 random characters. The media proxies stay off without it. */
+  PROXY_SIGNING_SECRET?: string;
+  /** The visitor's address as the host reports it, never as the visitor's own headers do. */
+  CLIENT_IP?: string;
+};

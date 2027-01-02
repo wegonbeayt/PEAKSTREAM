@@ -344,9 +344,7 @@ async function downloadAudioPlaylist(url: string, signal: AbortSignal) {
   return audio;
 }
 
-const scraper = createScraperClient({
-  baseUrl: import.meta.env.DEV ? "http://localhost:4000" : window.location.origin
-});
+const scraper = createScraperClient({ baseUrl: window.location.origin });
 
 export function useVideoDownloads(options: VideoDownloadOptions): VideoDownloads {
   const {

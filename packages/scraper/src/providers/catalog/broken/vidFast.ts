@@ -1,4 +1,4 @@
-import { INSECURE_TLS } from "../../fetcher.ts";
+import { safeFetch } from "../../../network/safeFetch.ts";
 import type { Stream } from "../../../types.ts";
 
 const VAPLAYER_API = "https://streamdata.vaplayer.ru/api.php";
@@ -99,11 +99,10 @@ async function fetchText(
             Origin: new URL(requestUrl).origin
           }
         : headers;
-      response = await fetch(requestUrl, {
+      response = await safeFetch(requestUrl, {
         headers: requestHeaders,
         redirect: navigation ? "manual" : "follow",
-        signal: controller.signal,
-        ...INSECURE_TLS
+        signal: controller.signal
       });
       const location = response.headers.get("location");
       if (
@@ -216,15 +215,14 @@ async function resolveVidFast(target: string): Promise<Stream | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(apiUrl, {
+    const response = await safeFetch(apiUrl, {
       headers: {
         "User-Agent": USER_AGENT,
         Accept: "application/json, */*",
         Referer: pageUrl.href,
         Origin: pageUrl.origin
       },
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     if (!response.ok) {
       log("stream_api", { ok: false, status: response.status });

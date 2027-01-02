@@ -1,7 +1,7 @@
 import { searchOpenSubtitles } from "./openSubtitles.js";
 
 function parseNumber(value: string | null): number | undefined {
-  return value !== null && /^\d+$/.test(value) ? Number(value) : undefined;
+  return value !== null && /^\d{1,5}$/.test(value) ? Number(value) : undefined;
 }
 
 export async function handleOpenSubtitlesRequest(request: Request): Promise<Response> {
@@ -9,7 +9,7 @@ export async function handleOpenSubtitlesRequest(request: Request): Promise<Resp
   if (request.method !== "GET") return new Response("Method Not Allowed", { status: 405 });
 
   const imdbId = url.searchParams.get("imdbId")?.replace(/^tt/i, "");
-  if (!imdbId || !/^\d+$/.test(imdbId)) {
+  if (!imdbId || !/^\d{1,12}$/.test(imdbId)) {
     return new Response("A numeric IMDb ID is required.", { status: 400 });
   }
 

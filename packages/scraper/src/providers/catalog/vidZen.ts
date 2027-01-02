@@ -1,5 +1,5 @@
+import { safeFetch } from "../../network/safeFetch.ts";
 import { resolveMedia } from "../media.ts";
-import { INSECURE_TLS } from "../fetcher.ts";
 import type { Stream } from "../../types.ts";
 
 const USER_AGENT =
@@ -59,15 +59,14 @@ export async function resolveVidZen(target: string): Promise<Stream | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(request.apiUrl, {
+    const response = await safeFetch(request.apiUrl, {
       headers: {
         "User-Agent": USER_AGENT,
         Accept: "application/json, text/plain, */*",
         Referer: `${request.origin}/`,
         Origin: request.origin
       },
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     const payload: unknown = await response.json().catch(() => null);
     return streamFrom(payload, request.origin);

@@ -1,3 +1,5 @@
+import { createLog } from "../../network/log.ts";
+import { safeFetch } from "../../network/safeFetch.ts";
 import { resolveMedia } from "../media.ts";
 import type { Stream, StreamHeaders, StreamSourceOption } from "../../types.ts";
 
@@ -11,7 +13,7 @@ const TIMEOUT_MS = 10_000;
 const MAX_PLAYER_SCRIPTS = 40;
 const GOLDEN_RATIO = 2_654_435_769;
 const playerCitiesCache = new Map<string, { cities: string[]; expiresAt: number }>();
-const log = (...args: unknown[]) => console.log("[vidy]", ...args);
+const log = createLog("vidy");
 
 type Request = {
   kind: "movie" | "tv" | "anime";
@@ -68,7 +70,7 @@ async function fetchText(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       headers: {
         "User-Agent": USER_AGENT,
         Accept: "application/json, text/plain, */*",
@@ -210,7 +212,7 @@ async function mapAnimeRequest(request: Request): Promise<CatalogRequest | null>
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch("https://graphql.anilist.co", {
+    const response = await safeFetch("https://graphql.anilist.co", {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: PLAYER_ORIGIN },
       body: JSON.stringify({
@@ -390,7 +392,7 @@ async function probe(stream: Stream): Promise<boolean> {
   const headers: StreamHeaders = { ...stream.headers };
   if (stream.mediaType === "file") headers.Range = "bytes=0-1023";
   try {
-    const response = await fetch(stream.url, {
+    const response = await safeFetch(stream.url, {
       headers: { "User-Agent": USER_AGENT, ...headers },
       signal: controller.signal
     });

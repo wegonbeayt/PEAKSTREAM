@@ -1,10 +1,11 @@
+import scraperApp from "../index.js";
+
 type RouteParam = string | string[] | undefined;
 
 export interface PagesFunctionContext {
   request: Request;
   env: {
-    VITE_CONVEX_SITE_URL?: string;
-    CONVEX_SITE_URL?: string;
+    PROXY_SIGNING_SECRET?: string;
     TMDB_API_KEY?: string;
     ANIMESCHEDULE_API_TOKEN?: string;
     ANIDUB_API_KEY?: string;
@@ -49,8 +50,9 @@ function decodeMiruroRoot(payload: unknown): Record<string, unknown> | undefined
 }
 
 const miruroPageCursors = new Map<string, Map<number, string>>();
-
-import scraperApp from "../index.js";
+/** Each page that is not known yet costs one more upstream request. */
+const MAX_MIRURO_PAGE = 20;
+const UPSTREAM_TIMEOUT_MS = 15_000;
 
 export type AnimeCatalogFetcher = (requestUrl: string, tmdbApiKey: string) => Promise<unknown>;
 
@@ -64,7 +66,7 @@ export async function handleMiruroSearchRequest(request: Request) {
 
   const incomingUrl = new URL(request.url);
   const rawPage = Number(incomingUrl.searchParams.get("page") ?? 1);
-  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const page = Number.isInteger(rawPage) && rawPage > 0 ? Math.min(rawPage, MAX_MIRURO_PAGE) : 1;
   const filters: Record<string, string | null> = {
     q: incomingUrl.searchParams.get("q"),
     genres: incomingUrl.searchParams.get("genres") ?? incomingUrl.searchParams.get("genre"),
@@ -123,7 +125,7 @@ export async function handleMiruroSearchRequest(request: Request) {
         Referer: "https://miruro.to/search",
         Cookie: `miruro-adult-search=${adult === "true" || adult === "1"}; miruro-title-lang=english`
       },
-      signal: request.signal
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
     });
     if (!upstream.ok) throw new Error(`Miruro search failed (${upstream.status})`);
     const root = decodeMiruroRoot(await upstream.json());
@@ -200,6 +202,11 @@ export async function handleMiruroSearchRequest(request: Request) {
   }
 }
 
+/** Cloudflare sets this header itself and overwrites one that the visitor sends. */
+export function clientAddress(request: Request): string | undefined {
+  return request.headers.get("cf-connecting-ip") ?? undefined;
+}
+
 export async function handleApiRequest(
   context: PagesFunctionContext,
   fetchAnimeCatalog: AnimeCatalogFetcher
@@ -217,7 +224,11 @@ export async function handleApiRequest(
     subpath === "ts-proxy" ||
     subpath.startsWith("download/")
   ) {
-    return scraperApp.fetch(request, env, context as any);
+    return scraperApp.fetch(
+      request,
+      { PROXY_SIGNING_SECRET: env.PROXY_SIGNING_SECRET, CLIENT_IP: clientAddress(request) },
+      context as any
+    );
   }
 
   if (subpath === "imdb") {
@@ -228,7 +239,7 @@ export async function handleApiRequest(
       });
     }
 
-    return fetch("https://api.graphql.imdb.com/", {
+    const response = await fetch("https://api.graphql.imdb.com/", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -236,7 +247,12 @@ export async function handleApiRequest(
         Referer: "https://www.imdb.com/",
         "User-Agent": request.headers.get("User-Agent") ?? "FishyStream/1.0"
       },
-      body: request.body
+      body: await request.text(),
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
+    });
+    return new Response(response.body, {
+      status: response.status,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
     });
   }
 
@@ -265,36 +281,10 @@ export async function handleApiRequest(
           "Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600"
         }
       });
-    } catch (error) {
-      return new Response(
-        JSON.stringify({
-          message: error instanceof Error ? error.message : "Anime catalog failed"
-        }),
-        { status: 502, headers: { "Content-Type": "application/json" } }
-      );
+    } catch {
+      return Response.json({ message: "The anime catalog is unavailable" }, { status: 502 });
     }
   }
 
-  const siteUrl = env.VITE_CONVEX_SITE_URL ?? env.CONVEX_SITE_URL ?? "";
-  if (!siteUrl) {
-    return new Response(
-      JSON.stringify({
-        success: false,
-        message: "Server misconfiguration: VITE_CONVEX_SITE_URL or CONVEX_SITE_URL is not set."
-      }),
-      { status: 500, headers: { "Content-Type": "application/json" } }
-    );
-  }
-
-  const base = siteUrl.replace(/\/$/, "");
-  const url = new URL(request.url);
-  const target = `${base}/api/${subpath}${url.search}`;
-
-  return fetch(
-    new Request(target, {
-      method: request.method,
-      headers: request.headers,
-      body: request.method !== "GET" && request.method !== "HEAD" ? request.body : undefined
-    })
-  );
+  return Response.json({ message: "Not found" }, { status: 404 });
 }

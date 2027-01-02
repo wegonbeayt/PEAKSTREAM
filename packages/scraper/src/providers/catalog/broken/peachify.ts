@@ -1,4 +1,5 @@
-import { INSECURE_TLS } from "../../fetcher.ts";
+import { createLog } from "../../../network/log.ts";
+import { safeFetch, type SafeFetchInit } from "../../../network/safeFetch.ts";
 import { findMedia, isHttpUrl, originHeaders } from "../../media.ts";
 import type { MediaType, Stream, StreamHeaders } from "../../../types.ts";
 
@@ -26,12 +27,7 @@ const PROVIDER_HEADERS: StreamHeaders = {
   Referer: `${ORIGIN}/`
 };
 
-const log = (...args: unknown[]) => console.log("[peachify]", ...args);
-
-function preview(value: unknown): string {
-  const text = typeof value === "string" ? value : JSON.stringify(value);
-  return (text ?? "undefined").slice(0, 300);
-}
+const log = createLog("peachify");
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -60,22 +56,22 @@ function parseRequest(target: string): Request | null {
   }
 }
 
-async function fetchJson(label: string, url: string, init: RequestInit): Promise<unknown | null> {
+async function fetchJson(label: string, url: string, init: SafeFetchInit): Promise<unknown | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const started = Date.now();
   try {
-    const response = await fetch(url, { ...init, signal: controller.signal, ...INSECURE_TLS });
+    const response = await safeFetch(url, { ...init, signal: controller.signal });
     log(`${label} -> ${response.status} (${Date.now() - started}ms)`);
     const text = await response.text();
     if (!response.ok) {
-      log("  body:", preview(text));
+      log("  body");
       return null;
     }
     try {
       return JSON.parse(text);
     } catch {
-      log("  response was not JSON:", preview(text));
+      log("  response was not JSON");
       return null;
     }
   } catch (error) {
@@ -129,15 +125,14 @@ async function probe(url: string, mediaType: MediaType, headers: StreamHeaders):
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       headers: { ...headers, ...(mediaType === "file" ? { Range: "bytes=0-1023" } : {}) },
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     if (mediaType === "hls") {
       const body = (await response.text()).replace(/^\uFEFF/, "").trimStart();
       const ok = response.ok && body.startsWith("#EXTM3U");
-      log(`  probe hls -> ${response.status}${ok ? " ok" : ` bad: ${preview(body)}`}`);
+      log(`  probe hls -> ${response.status}${ok ? " ok" : " bad"}`);
       return ok;
     }
     const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
@@ -165,7 +160,7 @@ async function resolveServer(
     headers: PROVIDER_HEADERS
   });
   if (!isRecord(encrypted) || typeof encrypted.data !== "string" || !encrypted.data) {
-    log("  no encrypted data in response:", preview(encrypted));
+    log("  no encrypted data in response");
     return null;
   }
 
@@ -183,11 +178,11 @@ async function resolveServer(
     decodedResponse.status !== 200 ||
     !("result" in decodedResponse)
   ) {
-    log("  decoder failed:", preview(decodedResponse));
+    log("  decoder failed");
     return null;
   }
   const decoded = decodedResponse.result;
-  log("  decoded:", preview(decoded));
+  log("  decoded");
 
   const found = findMedia(decoded, ORIGIN);
   if (!found || /(?:demo-video|sample-video)\.mp4(?:[?#]|$)/i.test(found.url)) {

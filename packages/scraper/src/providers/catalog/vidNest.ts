@@ -1,4 +1,6 @@
-import { fetchWithRetry, INSECURE_TLS } from "../fetcher.ts";
+import { createLog } from "../../network/log.ts";
+import { safeFetch } from "../../network/safeFetch.ts";
+import { fetchWithRetry } from "../fetcher.ts";
 import { isHttpUrl, originHeaders, resolveMedia } from "../media.ts";
 import type { Stream, StreamHeaders } from "../../types.ts";
 
@@ -155,12 +157,7 @@ function sourceUrl(sourcePath: string, request: Request): string {
   return new URL(`/${path}`, API_ORIGIN).href;
 }
 
-const log = (...args: unknown[]) => console.log("[vidnest]", ...args);
-
-function preview(value: unknown): string {
-  const text = typeof value === "string" ? value : JSON.stringify(value);
-  return (text ?? "undefined").slice(0, 300);
-}
+const log = createLog("vidnest");
 
 async function fetchPlayerText(url: string, referer: string): Promise<string | null> {
   try {
@@ -257,14 +254,14 @@ async function fetchJson(url: string, referer: string): Promise<unknown | null> 
     });
     log(`GET ${url} -> ${response.status} (${Date.now() - started}ms)`);
     if (!response.ok) {
-      log("  body:", preview(await response.text().catch(() => "")));
+      log("  body");
       return null;
     }
     const text = await response.text();
     try {
       return JSON.parse(text);
     } catch {
-      log("  response was not JSON:", preview(text));
+      log("  response was not JSON");
       return null;
     }
   } catch (error) {
@@ -286,15 +283,14 @@ async function probe(stream: Stream): Promise<boolean> {
     ...(stream.mediaType === "file" ? { Range: "bytes=0-1023" } : {})
   };
   try {
-    const response = await fetch(stream.url, {
+    const response = await safeFetch(stream.url, {
       headers,
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     if (stream.mediaType === "hls") {
       const body = (await response.text()).replace(/^\uFEFF/, "").trimStart();
       const playable = response.ok && body.startsWith("#EXTM3U");
-      log(`  probe hls -> ${response.status}${playable ? " ok" : ` bad: ${preview(body)}`}`);
+      log(`  probe hls -> ${response.status}${playable ? " ok" : " bad"}`);
       return playable;
     }
     const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
@@ -334,13 +330,13 @@ export async function resolveVidNest(target: string): Promise<Stream | null> {
     const url = sourceUrl(path, request);
     const payload = await fetchJson(url, referer);
     if (payload === null) continue;
-    log("  raw payload:", preview(payload));
+    log("  raw payload");
     const unwrapped = await unwrap(payload, secret);
     if (unwrapped === null) {
       log("  decrypt failed");
       continue;
     }
-    log("  unwrapped:", preview(unwrapped));
+    log("  unwrapped");
     const streams = findStreams(unwrapped, new URL(url).origin);
     for (const stream of streams) {
       log(`  candidate ${stream.mediaType} stream via ${path}:`, stream.url);

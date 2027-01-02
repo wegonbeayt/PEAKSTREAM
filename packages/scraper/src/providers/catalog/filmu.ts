@@ -1,7 +1,9 @@
+import { createLog } from "../../network/log.ts";
 import { fetchProvider, isPlayableStream } from "../fetcher.ts";
 import { findMedia, findMediaInText, resolveMedia } from "../media.ts";
 import type { Stream, StreamSourceOption } from "../../types.ts";
 
+const log = createLog("filmu");
 type FilmUServer = { id: string; label: string };
 type FilmUContext = { params: URLSearchParams; origin: string; referer: string };
 type FilmUSources = { servers: FilmUServer[]; streams: unknown[] };
@@ -246,10 +248,7 @@ export async function resolveFilmu(target: string): Promise<Stream | null> {
     const stream = mediaFromPage(page.html, page.base);
     return stream && (await isPlayableStream(stream)) ? stream : null;
   } catch (error) {
-    console.warn(
-      "[filmu] resolution failed:",
-      error instanceof Error ? error.name : "unknown error"
-    );
+    log("resolution failed:", error instanceof Error ? error.name : "unknown error");
     return null;
   }
 }

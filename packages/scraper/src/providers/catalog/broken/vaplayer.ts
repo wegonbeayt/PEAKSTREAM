@@ -1,4 +1,5 @@
-import { INSECURE_TLS } from "../../fetcher.ts";
+import { createLog } from "../../../network/log.ts";
+import { safeFetch } from "../../../network/safeFetch.ts";
 import { isHttpUrl, originHeaders, resolveMedia } from "../../media.ts";
 import type { Stream, StreamHeaders } from "../../../types.ts";
 
@@ -8,12 +9,7 @@ const IFRAME_ORIGIN = "https://nextgencloudfabric.com";
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const TIMEOUT_MS = 8_000;
-const log = (...values: unknown[]) => console.log("[vaplayer]", ...values);
-
-function preview(value: unknown): string {
-  const text = typeof value === "string" ? value : JSON.stringify(value);
-  return (text ?? "undefined").slice(0, 300);
-}
+const log = createLog("vaplayer");
 
 function hostOf(value: string): string {
   try {
@@ -58,16 +54,15 @@ async function fetchText(url: string, requestHeaders: StreamHeaders): Promise<st
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const started = Date.now();
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       headers: requestHeaders,
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     const body = await response.text();
     log(
       `GET ${url} -> ${response.status} ${response.headers.get("content-type") ?? ""} (${Date.now() - started}ms)`
     );
-    if (!response.ok) log("  response body:", preview(body));
+    if (!response.ok) log("  response body");
     return body || null;
   } catch (error) {
     log(`GET ${url} failed after ${Date.now() - started}ms:`, error);
@@ -83,7 +78,7 @@ async function fetchJson(url: string, requestHeaders: StreamHeaders): Promise<un
   try {
     return JSON.parse(text) as unknown;
   } catch (error) {
-    log("response was not JSON:", preview(text), error);
+    log("response was not JSON", error);
     return null;
   }
 }
@@ -123,18 +118,16 @@ async function probe(stream: Stream): Promise<boolean> {
       ...stream.headers,
       ...(stream.mediaType === "file" ? { Range: "bytes=0-1023" } : {})
     };
-    let response = await fetch(stream.url, {
+    let response = await safeFetch(stream.url, {
       headers: requestHeaders,
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     if (response.status === 403) {
       await response.body?.cancel().catch(() => undefined);
       log("retrying media probe with source-origin headers");
-      response = await fetch(stream.url, {
+      response = await safeFetch(stream.url, {
         headers: { ...requestHeaders, ...originHeaders(stream.url) },
-        signal: controller.signal,
-        ...INSECURE_TLS
+        signal: controller.signal
       });
     }
     if (stream.mediaType === "hls") {
@@ -142,7 +135,7 @@ async function probe(stream: Stream): Promise<boolean> {
       const ok = response.ok && body.startsWith("#EXTM3U");
       log(
         `probe HLS ${response.status} ${response.headers.get("content-type") ?? ""}:`,
-        ok ? "playlist" : preview(body)
+        ok ? "playlist" : "not a playlist"
       );
       return ok;
     }
@@ -182,11 +175,11 @@ export async function resolveVaplayer(target: string): Promise<Stream | null> {
     log("requesting sources:", url.href);
     const payload = await fetchJson(url.href, headers);
     if (!isRecord(payload)) {
-      log("source response was empty or not an object:", preview(payload));
+      log("source response was empty or not an object");
       return null;
     }
     if (payload.status_code !== "200") {
-      log("source API status_code was not 200:", preview(payload));
+      log("source API status_code was not 200");
       return null;
     }
     const sources = readSources(payload);

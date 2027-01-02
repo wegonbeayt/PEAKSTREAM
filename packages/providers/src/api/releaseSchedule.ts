@@ -3,6 +3,8 @@ import {
   type SelectedAnimeTitle
 } from "../anime/releaseSchedule.js";
 
+const MAX_TEXT_LENGTH = 300;
+
 interface ReleaseScheduleBindings {
   ANIMESCHEDULE_API_TOKEN?: string;
   ANIDUB_API_KEY?: string;
@@ -30,6 +32,7 @@ export async function handleReleaseScheduleRequest(request: Request, env: Releas
     typeof body === "object" && body !== null && "selected" in body ? body.selected : undefined;
   if (
     !Array.isArray(selected) ||
+    selected.length === 0 ||
     selected.length > 50 ||
     selected.some(
       (item) =>
@@ -39,7 +42,9 @@ export async function handleReleaseScheduleRequest(request: Request, env: Releas
         typeof item.contentId !== "string" ||
         !("title" in item) ||
         typeof item.title !== "string" ||
-        !item.title.trim()
+        !item.title.trim() ||
+        item.contentId.length > MAX_TEXT_LENGTH ||
+        item.title.length > MAX_TEXT_LENGTH
     )
   )
     return json({ message: "Select between 1 and 50 valid bookmarked titles." }, 400);
@@ -50,12 +55,7 @@ export async function handleReleaseScheduleRequest(request: Request, env: Releas
       aniDubApiKey: env.ANIDUB_API_KEY
     });
     return json(result);
-  } catch (error) {
-    return json(
-      {
-        message: error instanceof Error ? error.message : "Anime release schedule is unavailable."
-      },
-      502
-    );
+  } catch {
+    return json({ message: "Anime release schedule is unavailable." }, 502);
   }
 }

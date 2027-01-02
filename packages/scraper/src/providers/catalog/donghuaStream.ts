@@ -1,4 +1,4 @@
-import { INSECURE_TLS } from "../fetcher.ts";
+import { safeFetch } from "../../network/safeFetch.ts";
 import { originHeaders } from "../media.ts";
 import { resolvePlayer } from "../players/index.ts";
 import type { Stream, StreamSourceOption } from "../../types.ts";
@@ -48,11 +48,10 @@ async function loadServers(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(target, {
+    const response = await safeFetch(target, {
       headers: { ...originHeaders(ORIGIN), Accept: "text/html,application/xhtml+xml" },
       redirect: "follow",
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     if (!response.ok) return null;
     const html = await response.text();

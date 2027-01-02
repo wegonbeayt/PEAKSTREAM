@@ -1,5 +1,9 @@
+import { safeFetch } from "../network/safeFetch.ts";
 import { findMedia, findMediaInText, originHeaders } from "./media.ts";
 import type { Stream, StreamHeaders } from "../types.ts";
+import { createLog } from "../network/log.ts";
+
+const log = createLog("fetch");
 
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -14,27 +18,21 @@ function requestHeaders(headers: StreamHeaders, url: string): Headers {
   return output;
 }
 
-export const INSECURE_TLS = { tls: { rejectUnauthorized: false } } as Record<string, unknown>;
+export interface FetchOptions {
+  signal?: AbortSignal;
+  maxBytes?: number;
+}
 
 export async function fetchProvider(
   url: string,
   headers: StreamHeaders = {},
-  signal?: AbortSignal
+  options: FetchOptions = {}
 ): Promise<Response> {
-  const response = await fetch(url, {
-    headers: requestHeaders(headers, url),
-    redirect: "follow",
-    ...(signal ? { signal } : {}),
-    ...INSECURE_TLS
-  });
+  const response = await safeFetch(url, { ...options, headers: requestHeaders(headers, url) });
   if (![401, 403, 404].includes(response.status)) return response;
+  await response.body?.cancel().catch(() => undefined);
   const fallback = { ...headers, ...originHeaders(url) };
-  return fetch(url, {
-    headers: requestHeaders(fallback, url),
-    redirect: "follow",
-    ...(signal ? { signal } : {}),
-    ...INSECURE_TLS
-  });
+  return safeFetch(url, { ...options, headers: requestHeaders(fallback, url) });
 }
 
 async function isRateLimited(response: Response): Promise<boolean> {
@@ -47,22 +45,26 @@ async function isRateLimited(response: Response): Promise<boolean> {
   return /429|too many requests/i.test(body);
 }
 
-export async function fetchWithRetry(url: string, headers: StreamHeaders = {}): Promise<Response> {
-  const maxAttempts = 5;
-  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-    const response = await fetchProvider(url, headers);
-    if (!(await isRateLimited(response)) || attempt === maxAttempts - 1) return response;
+const MAX_ATTEMPTS = 3;
+
+export async function fetchWithRetry(
+  url: string,
+  headers: StreamHeaders = {},
+  options: FetchOptions = {}
+): Promise<Response> {
+  for (let attempt = 1; ; attempt += 1) {
+    const response = await fetchProvider(url, headers, options);
+    if (attempt === MAX_ATTEMPTS || !(await isRateLimited(response))) return response;
+    await response.body?.cancel().catch(() => undefined);
+    options.signal?.throwIfAborted();
     const retryAfter = Number(response.headers.get("retry-after"));
     const delay =
       Number.isFinite(retryAfter) && retryAfter > 0
         ? Math.min(retryAfter * 1000, 4000)
         : 400 * 2 ** attempt + Math.random() * 200;
-    console.log(
-      `[fetch] rate limited (${response.status}), retry ${attempt + 1}/${maxAttempts - 1} in ${Math.round(delay)}ms`
-    );
+    log(`rate limited (${response.status}), retry ${attempt} in ${Math.round(delay)}ms`);
     await new Promise((resolve) => setTimeout(resolve, delay));
   }
-  throw new Error("Provider retry loop did not return a response");
 }
 
 export async function resolveProvider(
@@ -96,25 +98,18 @@ export async function isPlayableStream(stream: Stream): Promise<boolean> {
   if (stream.mediaType === "file") headers.set("Range", "bytes=0-1023");
 
   try {
-    const response = await fetch(stream.url, {
+    const response = await safeFetch(stream.url, {
       headers,
-      redirect: "follow",
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     if (!response.ok && response.status !== 206) {
-      console.warn(
-        `[scraper] media probe got HTTP ${response.status} from ${new URL(stream.url).hostname}`
-      );
+      log(`media probe got HTTP ${response.status} from`, stream.url);
       return false;
     }
     if (stream.mediaType === "hls") {
       const body = (await response.text()).replace(/^\uFEFF/, "").trimStart();
       if (!body.startsWith("#EXTM3U")) {
-        console.warn(
-          `[scraper] HLS probe from ${new URL(stream.url).hostname} did not return an m3u8 playlist:`,
-          body.slice(0, 160)
-        );
+        log("HLS probe did not return a playlist from", stream.url);
         return false;
       }
       return true;
@@ -123,17 +118,12 @@ export async function isPlayableStream(stream: Stream): Promise<boolean> {
     const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
     await response.body?.cancel().catch(() => undefined);
     if (/text\/|html|json|xml/.test(contentType)) {
-      console.warn(
-        `[scraper] file probe from ${new URL(stream.url).hostname} returned ${contentType || "unknown content type"}`
-      );
+      log(`file probe returned ${contentType} from`, stream.url);
       return false;
     }
     return true;
   } catch (error) {
-    console.warn(
-      `[scraper] media probe failed for ${new URL(stream.url).hostname}:`,
-      error instanceof Error ? error.message : error
-    );
+    log("media probe failed for", stream.url, error);
     return false;
   } finally {
     clearTimeout(timeout);

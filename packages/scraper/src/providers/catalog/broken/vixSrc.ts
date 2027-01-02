@@ -1,4 +1,5 @@
-import { INSECURE_TLS } from "../../fetcher.ts";
+import { createLog } from "../../../network/log.ts";
+import { safeFetch } from "../../../network/safeFetch.ts";
 import { isHttpUrl, resolveMedia } from "../../media.ts";
 import type { Stream, StreamHeaders } from "../../../types.ts";
 
@@ -15,7 +16,7 @@ type Request =
 type HttpText = { status: number; contentType: string; url: string; text: string };
 type PlayerData = { playlistUrl: string; token: string; expires: string; servers: string[] };
 
-const log = (...values: unknown[]) => console.log("[vixsrc]", ...values);
+const log = createLog("vixsrc");
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -51,7 +52,7 @@ async function fetchText(label: string, url: string, referer: string): Promise<H
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const started = Date.now();
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       headers: {
         "User-Agent": USER_AGENT,
         Accept: "*/*",
@@ -59,14 +60,13 @@ async function fetchText(label: string, url: string, referer: string): Promise<H
         Referer: referer
       },
       redirect: "follow",
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     const text = await response.text();
     log(
       `${label} GET ${url} -> ${response.status} (${response.headers.get("content-type") ?? ""}, ${Date.now() - started}ms)`
     );
-    if (!response.ok) log("  response body:", text.slice(0, 180));
+    if (!response.ok) log("  response body");
     return {
       status: response.status,
       contentType: response.headers.get("content-type") ?? "",
@@ -173,14 +173,13 @@ async function verifyPlaylist(url: string, headers: StreamHeaders): Promise<bool
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       headers,
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     const body = (await response.text()).replace(/^\uFEFF/, "").trimStart();
     const valid = response.ok && body.startsWith("#EXTM3U");
-    log(`HLS probe ${response.status}: ${valid ? "valid playlist" : body.slice(0, 120)}`);
+    log(`HLS probe ${response.status}: ${valid ? "valid playlist" : "not a playlist"}`);
     return valid;
   } catch (error) {
     log("HLS probe failed:", error instanceof Error ? error.message : error);
@@ -200,7 +199,7 @@ async function resolve(request: Request): Promise<Stream | null> {
   try {
     payload = JSON.parse(apiResponse.text) as unknown;
   } catch {
-    log("API response was not JSON:", apiResponse.text.slice(0, 180));
+    log("API response was not JSON");
     return null;
   }
 

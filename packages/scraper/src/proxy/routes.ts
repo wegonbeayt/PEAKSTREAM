@@ -1,191 +1,197 @@
-import { Hono } from "hono";
-import { fetchWithRetry } from "../providers/fetcher.ts";
-import { isHttpUrl } from "../providers/media.ts";
-import { rewritePlaylist } from "./playlist.ts";
+import { Hono, type Context } from "hono";
+import { createLog } from "../network/log.ts";
+import { TtlCache } from "../network/ttlCache.ts";
+import { fetchWithRetry, type FetchOptions } from "../providers/fetcher.ts";
 import type { ScrapeBindings, StreamHeaders } from "../types.ts";
+import { rewritePlaylist } from "./playlist.ts";
+import {
+  createGate,
+  createStreamCounter,
+  limitRequests,
+  type RateLimitGroup
+} from "./rateLimit.ts";
+import { createProxySigner, isUsableSecret, readProxyUrl, type ProxyRoute } from "./signing.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "*",
-  "Access-Control-Expose-Headers": "*",
-  "Cache-Control": "no-cache, no-store, must-revalidate"
+type ScraperContext = Context<{ Bindings: ScrapeBindings }>;
+
+const MEGABYTE = 1024 * 1024;
+const MAX_PLAYLIST_BYTES = 5 * MEGABYTE;
+const MAX_SUBTITLE_BYTES = 5 * MEGABYTE;
+const MAX_SEGMENT_BYTES = 200 * MEGABYTE;
+const MAX_MEDIA_BYTES = 30 * 1024 * MEGABYTE;
+
+/**
+ * Proxied content comes from strangers but is served from this site's own address. It must never
+ * run as a page here, and other sites must not be able to play it from here.
+ */
+const PROXY_HEADERS = {
+  "Cache-Control": "no-store",
+  "Content-Security-Policy": "default-src 'none'; sandbox",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  "X-Content-Type-Options": "nosniff"
 };
+const MEDIA_TYPE =
+  /^(?:(?:video|audio)\/[\w.+-]+|application\/(?:octet-stream|mp4|x-mpegurl|vnd\.apple\.mpegurl))$/i;
 
-function headers(value: string | undefined): StreamHeaders | Response {
-  if (!value) return {};
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
-    return Object.fromEntries(
-      Object.entries(parsed).filter(
-        (entry): entry is [string, string] => typeof entry[1] === "string"
-      )
-    );
-  } catch {
-    return new Response("Invalid headers format", { status: 400 });
-  }
+const log = createLog("proxy");
+const withPlaylistSlot = createGate(8, 64);
+const openStream = createStreamCounter(24, 500);
+const playlists = new TtlCache<Promise<string>>(20_000, 100);
+
+class UpstreamError extends Error {}
+
+function mediaType(response: Response, fallback: string): string {
+  const type = response.headers.get("content-type")?.split(";")[0]?.trim();
+  if (!type) return fallback;
+  return MEDIA_TYPE.test(type) ? type : "application/octet-stream";
 }
 
-function target(c: { req: { query: (name: string) => string | undefined } }): string | Response {
-  const url = c.req.query("url");
-  if (!url) return new Response("URL parameter is required", { status: 400 });
-  if (!isHttpUrl(url)) return new Response("URL must use http: or https:", { status: 400 });
-  return url;
+/** Reads a signed address, or answers the request itself. */
+async function signedTarget(
+  c: ScraperContext,
+  route: ProxyRoute,
+  group: RateLimitGroup
+): Promise<{ url: string; headers: StreamHeaders; secret: string } | Response> {
+  const limited = limitRequests(group, c.env?.CLIENT_IP);
+  if (limited) return limited;
+  const secret = c.env?.PROXY_SIGNING_SECRET;
+  if (!isUsableSecret(secret)) return c.text("The proxy is not configured", 503);
+  const target = await readProxyUrl(secret, route, new URL(c.req.url).searchParams);
+  return target ? { ...target, secret } : c.text("This link is not valid or has expired", 403);
 }
 
-function upstreamLabel(url: string, requestHeaders?: StreamHeaders): string {
-  try {
-    const parsed = new URL(url);
-    if (parsed.hostname !== "tryembed.us.cc" || !parsed.pathname.startsWith("/s/"))
-      return url.slice(0, 120);
-    const cookieNames = (requestHeaders?.Cookie ?? "")
-      .split(";")
-      .map((cookie) => cookie.split("=", 1)[0]?.trim())
-      .filter((name): name is string => Boolean(name?.startsWith("tryembed_")));
-    return `TryEmbed /s/<redacted> (session cookies: ${cookieNames.join(", ") || "none"}; Origin: ${Boolean(requestHeaders?.Origin)}; Referer: ${Boolean(requestHeaders?.Referer)})`;
-  } catch {
-    return url.slice(0, 120);
-  }
-}
-
-async function upstreamError(
-  label: string,
+async function load(
+  kind: string,
   url: string,
-  response: Response,
-  requestHeaders?: StreamHeaders
-): Promise<string> {
-  const body = await response.text().catch(() => "");
-  console.log(
-    `[proxy] ${label} upstream ${response.status} for ${upstreamLabel(url, requestHeaders)}`
-  );
-  console.log(`[proxy]   body: ${body.slice(0, 200)}`);
-  return `Upstream returned ${response.status}`;
+  headers: StreamHeaders,
+  options: FetchOptions
+): Promise<Response> {
+  const response = await fetchWithRetry(url, headers, options);
+  if (response.ok) return response;
+  await response.body?.cancel().catch(() => undefined);
+  log(`${kind} upstream ${response.status} from`, url);
+  throw new UpstreamError(`Upstream returned ${response.status}`);
 }
 
-type PlaylistResult = { ok: true; body: string } | { ok: false; error: string };
-
-const PLAYLIST_TTL_MS = 20_000;
-const MAX_CONCURRENT_PLAYLISTS = 2;
-const playlistCache = new Map<string, { result: Promise<PlaylistResult>; expires: number }>();
-let activePlaylists = 0;
-const playlistQueue: Array<() => void> = [];
-
-async function withPlaylistSlot<T>(task: () => Promise<T>): Promise<T> {
-  if (activePlaylists >= MAX_CONCURRENT_PLAYLISTS) {
-    await new Promise<void>((resolve) => playlistQueue.push(resolve));
+/** Passes a body on and reports once, when it ends for any reason. */
+function streamed(body: ReadableStream<Uint8Array> | null, done: () => void) {
+  if (!body) {
+    done();
+    return null;
   }
-  activePlaylists += 1;
-  try {
-    return await task();
-  } finally {
-    activePlaylists -= 1;
-    playlistQueue.shift()?.();
-  }
-}
-
-async function limitedPlaylistFetch(
-  url: string,
-  requestHeaders: StreamHeaders,
-  base: string
-): Promise<PlaylistResult> {
-  return withPlaylistSlot(async () => {
-    const response = await fetchWithRetry(url, requestHeaders);
-    if (!response.ok)
-      return { ok: false, error: await upstreamError("m3u8", url, response, requestHeaders) };
-    const content = await response.text();
-    return { ok: true, body: rewritePlaylist(content, response.url || url, base, requestHeaders) };
+  const reader = body.getReader();
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const chunk = await reader.read();
+        if (chunk.done) {
+          done();
+          controller.close();
+        } else {
+          controller.enqueue(chunk.value);
+        }
+      } catch (error) {
+        done();
+        controller.error(error);
+      }
+    },
+    cancel(reason) {
+      done();
+      return reader.cancel(reason);
+    }
   });
 }
 
-function proxyBase(host: string | undefined): string {
-  const value = host ?? "localhost:4000";
-  return `${value.includes("localhost") ? "http" : "https"}://${value}`;
+/** Sends media on to the viewer while it is still arriving. */
+async function relay(
+  c: ScraperContext,
+  kind: string,
+  url: string,
+  headers: StreamHeaders,
+  maxBytes: number,
+  answer: (upstream: Response) => { status: number; headers: Record<string, string> }
+): Promise<Response> {
+  const release = openStream(c.env?.CLIENT_IP);
+  try {
+    const upstream = await load(kind, url, headers, { signal: c.req.raw.signal, maxBytes });
+    const { status, headers: extra } = answer(upstream);
+    return new Response(streamed(upstream.body, release), {
+      status,
+      headers: { ...PROXY_HEADERS, ...extra }
+    });
+  } catch (error) {
+    release();
+    throw error;
+  }
 }
 
 export function registerProxyRoutes(app: Hono<{ Bindings: ScrapeBindings }>): void {
   app.get("/api/m3u8-proxy", async (c) => {
-    const value = target(c);
-    if (value instanceof Response) return value;
-    const parsed = headers(c.req.query("headers"));
-    if (parsed instanceof Response) return parsed;
-    const base = proxyBase(c.req.header("host"));
-    const key = `${base}|${value}|${JSON.stringify(parsed)}`;
-    const cached = playlistCache.get(key);
-    let pending: Promise<PlaylistResult>;
-    if (cached && cached.expires > Date.now()) {
-      pending = cached.result;
-    } else {
-      pending = limitedPlaylistFetch(value, parsed, base);
-      playlistCache.set(key, { result: pending, expires: Date.now() + PLAYLIST_TTL_MS });
-      pending.then((result) => {
-        if (!result.ok) playlistCache.delete(key);
+    const target = await signedTarget(c, "m3u8-proxy", "playlist");
+    if (target instanceof Response) return target;
+    const { url, headers, secret } = target;
+    const key = `${url}|${JSON.stringify(headers)}`;
+    let playlist = playlists.get(key);
+    if (!playlist) {
+      playlist = withPlaylistSlot(async () => {
+        const response = await load("playlist", url, headers, { maxBytes: MAX_PLAYLIST_BYTES });
+        return rewritePlaylist(
+          await response.text(),
+          response.url || url,
+          headers,
+          createProxySigner(secret)
+        );
       });
+      playlists.set(key, playlist);
+      playlist.catch(() => playlists.delete(key));
     }
-    const result = await pending;
-    if (!result.ok) return c.text(result.error, 502);
-    return c.text(result.body, 200, {
-      ...corsHeaders,
+    return c.body(await playlist, 200, {
+      ...PROXY_HEADERS,
       "Content-Type": "application/vnd.apple.mpegurl"
     });
   });
 
   app.get("/api/media-proxy", async (c) => {
-    const value = target(c);
-    if (value instanceof Response) return value;
-    const parsed = headers(c.req.query("headers"));
-    if (parsed instanceof Response) return parsed;
+    const target = await signedTarget(c, "media-proxy", "media");
+    if (target instanceof Response) return target;
     const range = c.req.header("range");
-    const response = await fetchWithRetry(value, { ...parsed, ...(range ? { Range: range } : {}) });
-    if (!response.ok && response.status !== 206)
-      return c.text(await upstreamError("media", value, response), 502);
-    const output = new Headers(corsHeaders);
-    output.set("Content-Type", response.headers.get("content-type") ?? "video/mp4");
-    for (const name of ["accept-ranges", "content-length", "content-range"]) {
-      const header = response.headers.get(name);
-      if (header) output.set(name, header);
-    }
-    if (c.req.query("download") === "1")
-      output.set("Content-Disposition", `attachment; filename="peakstream-video.mp4"`);
-    return new Response(response.body, { status: response.status, headers: output });
+    const headers = {
+      ...target.headers,
+      "Accept-Encoding": "identity",
+      ...(range && /^bytes=\d*-\d*$/.test(range) ? { Range: range } : {})
+    };
+    return relay(c, "media", target.url, headers, MAX_MEDIA_BYTES, (upstream) => {
+      const extra: Record<string, string> = { "Content-Type": mediaType(upstream, "video/mp4") };
+      for (const name of ["Accept-Ranges", "Content-Length", "Content-Range"]) {
+        const value = upstream.headers.get(name);
+        if (value) extra[name] = value;
+      }
+      if (c.req.query("download") === "1")
+        extra["Content-Disposition"] = `attachment; filename="peakstream-video.mp4"`;
+      return { status: upstream.status, headers: extra };
+    });
   });
 
   app.get("/api/ts-proxy", async (c) => {
-    const value = target(c);
-    if (value instanceof Response) return value;
-    const parsed = headers(c.req.query("headers"));
-    if (parsed instanceof Response) return parsed;
-    const response = await fetchWithRetry(value, parsed);
-    if (!response.ok) return c.text(await upstreamError("ts", value, response), 502);
-    return new Response(response.body, {
-      headers: {
-        ...corsHeaders,
-        "Content-Type": response.headers.get("content-type") ?? "video/mp2t"
-      }
-    });
+    const target = await signedTarget(c, "ts-proxy", "media");
+    if (target instanceof Response) return target;
+    return relay(c, "segment", target.url, target.headers, MAX_SEGMENT_BYTES, (upstream) => ({
+      status: 200,
+      headers: { "Content-Type": mediaType(upstream, "video/mp2t") }
+    }));
   });
 
   app.get("/api/subtitle-proxy", async (c) => {
-    const value = target(c);
-    if (value instanceof Response) return value;
-    let url: URL;
-    try {
-      url = new URL(value);
-    } catch {
-      return c.text("Invalid subtitle URL", 400);
-    }
-    const isSubtitle = /\.(vtt|srt|ass|ssa)$/i.test(url.pathname);
-    if (url.protocol !== "https:" || url.port || url.username || url.password || !isSubtitle)
-      return c.text("Expected an HTTPS subtitle URL", 400);
-
-    const parsed = headers(c.req.query("headers"));
-    if (parsed instanceof Response) return parsed;
-    const response = await fetchWithRetry(value, parsed);
-    if (!response.ok) return c.text(`Upstream returned ${response.status}`, 502);
-    return new Response(response.body, {
-      headers: {
-        ...corsHeaders,
-        "Content-Type": response.headers.get("content-type") ?? "text/vtt"
-      }
-    });
+    const target = await signedTarget(c, "subtitle-proxy", "subtitles");
+    if (target instanceof Response) return target;
+    return relay(c, "subtitle", target.url, target.headers, MAX_SUBTITLE_BYTES, () => ({
+      status: 200,
+      headers: { "Content-Type": "text/vtt; charset=utf-8" }
+    }));
   });
+}
+
+export function proxyFailure(c: ScraperContext, error: unknown): Response | null {
+  if (!(error instanceof UpstreamError)) return null;
+  return c.text(error.message, 502, PROXY_HEADERS);
 }

@@ -1,133 +1,151 @@
-import { Hono } from "hono";
-import { cors } from "hono/cors";
+import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { createLog } from "./network/log.ts";
+import { BlockedUrlError } from "./network/safeFetch.ts";
 import {
   getSourceOptionsWithProviders,
+  isPlayerUrl,
   resolveFirstWorkingWithProviders,
   resolveSourceWithProviders,
   resolveWithProviders
 } from "./providers/catalog.ts";
-import { registerProxyRoutes } from "./proxy/routes.ts";
-import type { ScrapeBindings } from "./types.ts";
+import { BusyError, createGate, limitRequests, type RateLimitGroup } from "./proxy/rateLimit.ts";
+import { proxyFailure, registerProxyRoutes } from "./proxy/routes.ts";
+import { createProxySigner, isUsableSecret, type SignProxyUrl } from "./proxy/signing.ts";
+import type { ScrapeBindings, Stream } from "./types.ts";
+
+type ScraperContext = Context<{ Bindings: ScrapeBindings }>;
+
+const MAX_CANDIDATES = 50;
+const MAX_SOURCE_KEY_LENGTH = 100;
 
 const app = new Hono<{ Bindings: ScrapeBindings }>();
+const log = createLog("scraper");
+const withScrapeSlot = createGate(8, 16);
 
-app.use("/*", cors());
+async function proxiedTracks(stream: Stream, sign: SignProxyUrl): Promise<unknown> {
+  if (!Array.isArray(stream.tracks)) return stream.tracks ?? null;
+  const streamHeaders = { ...stream.headers };
+  if (!streamHeaders.Referer && !streamHeaders.referer)
+    streamHeaders.Referer = `${new URL(stream.url).origin}/`;
 
-function proxiedTracks(
-  tracks: unknown,
-  base: string,
-  stream: Awaited<ReturnType<typeof resolveWithProviders>>
-): unknown {
-  if (!Array.isArray(tracks)) return tracks ?? null;
-  const streamHeaders = { ...(stream?.headers ?? {}) };
-  if (!streamHeaders.Referer && !streamHeaders.referer && stream?.url) {
-    try {
-      streamHeaders.Referer = `${new URL(stream.url).origin}/`;
-    } catch {}
-  }
-  return tracks.map((track) => {
-    if (typeof track !== "object" || track === null || !("file" in track)) return track;
-    const file = track.file;
-    if (typeof file !== "string") return track;
-    try {
-      const url = new URL(file);
-      if (url.protocol !== "https:" || url.port || url.username || url.password) return track;
-      const proxyUrl = new URL(`${base}/api/subtitle-proxy`);
-      proxyUrl.searchParams.set("url", url.href);
+  return Promise.all(
+    stream.tracks.map(async (track: unknown) => {
+      if (typeof track !== "object" || track === null || !("file" in track)) return track;
+      if (typeof track.file !== "string" || !URL.canParse(track.file)) return track;
+      const url = new URL(track.file);
+      const isSubtitle = /\.(vtt|srt|ass|ssa)$/i.test(url.pathname);
+      if (url.protocol !== "https:" || url.port || url.username || url.password || !isSubtitle)
+        return track;
       const trackHeaders =
         "headers" in track && typeof track.headers === "object" && track.headers !== null
           ? (track.headers as Record<string, string>)
           : {};
       const headers = { ...streamHeaders, ...trackHeaders };
-      if (Object.keys(headers).length > 0)
-        proxyUrl.searchParams.set("headers", JSON.stringify(headers));
-      return { ...track, file: proxyUrl.href };
-    } catch {
-      return track;
-    }
-  });
+      return { ...track, file: await sign("subtitle-proxy", url.href, headers) };
+    })
+  );
 }
 
-function proxiedStream(
-  stream: Awaited<ReturnType<typeof resolveWithProviders>>,
-  host: string | undefined
-) {
-  if (!stream) return null;
-  const base = `${host?.includes("localhost") ? "http" : "https"}://${host ?? "localhost:4000"}`;
-  const endpoint = stream.mediaType === "hls" ? "/api/m3u8-proxy" : "/api/media-proxy";
+async function proxiedStream(stream: Stream, sign: SignProxyUrl) {
+  const route = stream.mediaType === "hls" ? "m3u8-proxy" : "media-proxy";
   return {
     name: stream.name ?? "Stream",
     sourceKey: stream.sourceKey,
-    streamUrl: `${base}${endpoint}?url=${encodeURIComponent(stream.url)}&headers=${encodeURIComponent(JSON.stringify(stream.headers))}`,
+    streamUrl: await sign(route, stream.url, stream.headers),
     mediaType: stream.mediaType,
-    tracks: proxiedTracks(stream.tracks, base, stream),
+    tracks: await proxiedTracks(stream, sign),
     intro: stream.intro ?? null,
     outro: stream.outro ?? null
   };
 }
 
+/** Applies the limit and prepares the signer, or answers the request itself. */
+function prepare(c: ScraperContext, group: RateLimitGroup): SignProxyUrl | Response {
+  const limited = limitRequests(group, c.env?.CLIENT_IP);
+  if (limited) return limited;
+  const secret = c.env?.PROXY_SIGNING_SECRET;
+  if (!isUsableSecret(secret)) return c.json({ error: "The scraper is not configured" }, 503);
+  return createProxySigner(secret);
+}
+
 app.get("/api/scrape/source", async (c) => {
-  const target = c.req.query("url");
-  if (!target) return c.json({ error: "Missing url parameter" }, 400);
+  const sign = prepare(c, "scrape");
+  if (sign instanceof Response) return sign;
+  const target = c.req.query("url") ?? "";
+  if (!isPlayerUrl(target)) return c.json({ error: "Expected the address of a known player" }, 400);
   const sourceKey = c.req.query("source");
-  if (!sourceKey) return c.json({ error: "Missing source parameter" }, 400);
-  try {
-    const stream = await resolveSourceWithProviders(target, sourceKey);
-    if (!stream) return c.json({ error: "Could not find a playable stream for this source" }, 404);
-    return c.json(proxiedStream(stream, c.req.header("host")));
-  } catch (error) {
-    return c.json({ error: error instanceof Error ? error.message : "Scraping failed" }, 502);
-  }
+  if (!sourceKey || sourceKey.length > MAX_SOURCE_KEY_LENGTH)
+    return c.json({ error: "Expected a source" }, 400);
+  const stream = await withScrapeSlot(() => resolveSourceWithProviders(target, sourceKey));
+  if (!stream) return c.json({ error: "Could not find a playable stream for this source" }, 404);
+  return c.json(await proxiedStream(stream, sign));
 });
 
 app.get("/api/scrape", async (c) => {
-  const target = c.req.query("url");
-  if (!target) return c.json({ error: "Missing url parameter" }, 400);
-  try {
+  const sign = prepare(c, "scrape");
+  if (sign instanceof Response) return sign;
+  const target = c.req.query("url") ?? "";
+  if (!isPlayerUrl(target)) return c.json({ error: "Expected the address of a known player" }, 400);
+  const result = await withScrapeSlot(async () => {
     const stream = await resolveWithProviders(target);
-    if (!stream) return c.json({ error: "Could not find a playable stream" }, 404);
-    const sourceOptions = await getSourceOptionsWithProviders(target);
-    return c.json({
-      ...proxiedStream(stream, c.req.header("host")),
-      sourceOptions
-    });
-  } catch (error) {
-    return c.json({ error: error instanceof Error ? error.message : "Scraping failed" }, 502);
-  }
+    return stream && { stream, sourceOptions: await getSourceOptionsWithProviders(target) };
+  });
+  if (!result) return c.json({ error: "Could not find a playable stream" }, 404);
+  return c.json({
+    ...(await proxiedStream(result.stream, sign)),
+    sourceOptions: result.sourceOptions
+  });
 });
 
-app.post("/api/scrape/auto", async (c) => {
-  let body: unknown;
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ error: "Expected a JSON body with candidate urls" }, 400);
-  }
-  if (
-    typeof body !== "object" ||
-    body === null ||
-    !("urls" in body) ||
-    !Array.isArray(body.urls) ||
-    body.urls.length === 0 ||
-    body.urls.length > 50 ||
-    !body.urls.every((url) => typeof url === "string")
-  ) {
-    return c.json({ error: "Expected between 1 and 50 candidate urls" }, 400);
-  }
+app.post(
+  "/api/scrape/auto",
+  bodyLimit({
+    maxSize: 64 * 1024,
+    onError: (c) => c.json({ error: "The request is too large" }, 413)
+  }),
+  async (c) => {
+    const sign = prepare(c, "scrapeAuto");
+    if (sign instanceof Response) return sign;
+    const body: unknown = await c.req.json().catch(() => null);
+    const urls =
+      typeof body === "object" && body !== null && "urls" in body && Array.isArray(body.urls)
+        ? body.urls
+        : [];
+    if (
+      urls.length === 0 ||
+      urls.length > MAX_CANDIDATES ||
+      !urls.every((url) => typeof url === "string")
+    )
+      return c.json({ error: `Expected between 1 and ${MAX_CANDIDATES} candidate urls` }, 400);
 
-  try {
-    const result = await resolveFirstWorkingWithProviders(body.urls);
+    const targets = [...new Set(urls)].filter(isPlayerUrl);
+    const result = await withScrapeSlot(() =>
+      resolveFirstWorkingWithProviders(targets, c.req.raw.signal)
+    );
     if (!result) return c.json({ error: "Could not find a playable stream" }, 404);
     return c.json({
-      ...proxiedStream(result.stream, c.req.header("host")),
+      ...(await proxiedStream(result.stream, sign)),
       sourceOptions: result.sourceOptions,
       resolvedUrl: result.target
     });
-  } catch (error) {
-    return c.json({ error: error instanceof Error ? error.message : "Scraping failed" }, 502);
   }
-});
+);
 
 registerProxyRoutes(app);
+
+app.onError((error, c) => {
+  if (error instanceof BusyError)
+    return c.json({ error: "The server is busy. Try again in a moment." }, 503, {
+      "Retry-After": "10"
+    });
+  if (error instanceof BlockedUrlError)
+    return c.json({ error: "This address is not allowed" }, 403);
+  const failure = proxyFailure(c, error);
+  if (failure) return failure;
+  // The details can name internal addresses, so they stay in the log.
+  log("request failed:", error);
+  return c.json({ error: "The source is unavailable" }, 502);
+});
 
 export default app;

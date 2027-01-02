@@ -65,7 +65,13 @@ export async function fetchPlayerPage(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetchProvider(url, { Referer: referer, ...headers }, controller.signal);
+    const response = await fetchProvider(
+      url,
+      { Referer: referer, ...headers },
+      {
+        signal: controller.signal
+      }
+    );
     const text = await response.text();
     return response.ok ? { url: response.url || url, text } : null;
   } catch {

@@ -1,4 +1,6 @@
-import { INSECURE_TLS, isPlayableStream } from "../fetcher.ts";
+import { createLog } from "../../network/log.ts";
+import { safeFetch } from "../../network/safeFetch.ts";
+import { isPlayableStream } from "../fetcher.ts";
 import { findMedia, findMediaInText, isHttpUrl, resolveMedia } from "../media.ts";
 import type { Stream, StreamHeaders, StreamSourceOption } from "../../types.ts";
 
@@ -8,15 +10,10 @@ const TIMEOUT_MS = 10_000;
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-const log = (...args: unknown[]) => console.log("[vidlove]", ...args);
+const log = createLog("vidlove");
 let sourceCache: { values: { key: string; name: string }[]; expires: number } | undefined;
 
 type VidLoveSource = { key: string; name: string };
-
-function preview(value: unknown): string {
-  const text = typeof value === "string" ? value : JSON.stringify(value);
-  return (text ?? "undefined").slice(0, 400);
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -69,10 +66,9 @@ function sourcePairs(script: string): VidLoveSource[] {
 async function discoverSources(target: string): Promise<VidLoveSource[]> {
   if (sourceCache && sourceCache.expires > Date.now()) return sourceCache.values;
   try {
-    const page = await fetch(target, {
+    const page = await safeFetch(target, {
       headers: { "User-Agent": USER_AGENT, Accept: "text/html", Referer: `${PLAYER_ORIGIN}/` },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      ...INSECURE_TLS
+      signal: AbortSignal.timeout(TIMEOUT_MS)
     });
     if (!page.ok) {
       log(`player HTML returned HTTP ${page.status}`);
@@ -85,10 +81,9 @@ async function discoverSources(target: string): Promise<VidLoveSource[]> {
     for (const path of scripts) {
       const scriptUrl = new URL(path, target);
       if (scriptUrl.origin !== PLAYER_ORIGIN) continue;
-      const response = await fetch(scriptUrl, {
+      const response = await safeFetch(scriptUrl, {
         headers: { "User-Agent": USER_AGENT, Accept: "text/javascript,*/*", Referer: target },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        ...INSECURE_TLS
+        signal: AbortSignal.timeout(TIMEOUT_MS)
       });
       if (!response.ok) continue;
       const sources = sourcePairs(await response.text());
@@ -144,14 +139,13 @@ async function resolveSourceUrl(value: string, hint?: unknown): Promise<Stream |
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       headers: {
         "User-Agent": USER_AGENT,
         Accept: "application/json, application/vnd.apple.mpegurl, */*",
         Referer: `${PLAYER_ORIGIN}/`
       },
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
     log(`nested GET ${url.origin}${url.pathname} -> ${response.status} ${contentType}`);
@@ -229,28 +223,27 @@ async function resolveVidLoveInternal(
     const started = Date.now();
     let payload: unknown;
     try {
-      const response = await fetch(apiUrl, {
+      const response = await safeFetch(apiUrl, {
         headers: {
           "User-Agent": USER_AGENT,
           Accept: "application/json, text/plain, */*",
           Origin: PLAYER_ORIGIN,
           Referer: `${PLAYER_ORIGIN}/`
         },
-        signal: controller.signal,
-        ...INSECURE_TLS
+        signal: controller.signal
       });
       log(
         `${sourceId} GET ${new URL(apiUrl).origin}${new URL(apiUrl).pathname} -> ${response.status} (${Date.now() - started}ms)`
       );
       const text = await response.text();
       if (!response.ok) {
-        log(`  ${sourceId} response:`, preview(text));
+        log(`  ${sourceId} response`);
         continue;
       }
       try {
         payload = JSON.parse(text) as unknown;
       } catch {
-        log(`  ${sourceId} response was not JSON:`, preview(text));
+        log(`  ${sourceId} response was not JSON`);
         continue;
       }
     } catch (error) {

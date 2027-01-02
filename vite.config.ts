@@ -243,6 +243,7 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       proxy: {
+        "^/api/(scrape|download|(m3u8|media|ts|subtitle)-proxy)": "http://127.0.0.1:4000",
         "/api/imdb": {
           target: "https://api.graphql.imdb.com",
           changeOrigin: true,

@@ -51,8 +51,6 @@ export async function fetchDownloads(
   selectedEpisode: number,
   episodeTitle?: string
 ): Promise<DownloadItem[]> {
-  const scraperHost = import.meta.env.DEV ? "http://localhost:4000" : "";
-
   const tmdbId = resolvedContent.tmdbId || resolvedContent._id.split(":").at(-1) || "";
   const type: ContentType = resolvedContent.type;
   const currentSeason = selectedSeason;
@@ -126,7 +124,7 @@ export async function fetchDownloads(
 
   // StreamRip
   try {
-    const streamripUrl = `${scraperHost}/api/download/streamrip?type=${type}&id=${tmdbId}&season=${currentSeason}&episode=${currentEpisode}`;
+    const streamripUrl = `/api/download/streamrip?type=${type}&id=${tmdbId}&season=${currentSeason}&episode=${currentEpisode}`;
     const res = await fetch(streamripUrl);
     if (res.ok) {
       const data: unknown = await res.json();
@@ -149,7 +147,7 @@ export async function fetchDownloads(
   // AniSnatch
   try {
     const aniId = resolvedContent.anilistId || tmdbId;
-    const anisnatchUrl = `${scraperHost}/api/download/anisnatch?id=${aniId}&episode=${currentEpisode}`;
+    const anisnatchUrl = `/api/download/anisnatch?id=${aniId}&episode=${currentEpisode}`;
     const res = await fetch(anisnatchUrl);
     if (res.ok) {
       const data: unknown = await res.json();
@@ -171,7 +169,7 @@ export async function fetchDownloads(
   // Animex
   try {
     const query = resolvedContent.title;
-    const animexUrl = `${scraperHost}/api/download/animex?q=${encodeURIComponent(query)}`;
+    const animexUrl = `/api/download/animex?q=${encodeURIComponent(query)}`;
     const res = await fetch(animexUrl);
     if (res.ok) {
       const data: unknown = await res.json();
@@ -181,9 +179,7 @@ export async function fetchDownloads(
           const itemId = stringValue(item.id);
           if (!itemId) return null;
           try {
-            const resolveRes = await fetch(
-              `${scraperHost}/api/download/animex?id=${encodeURIComponent(itemId)}`
-            );
+            const resolveRes = await fetch(`/api/download/animex?id=${encodeURIComponent(itemId)}`);
             if (resolveRes.ok) {
               const resolveData: unknown = await resolveRes.json();
               if (isRecord(resolveData)) {

@@ -1,4 +1,6 @@
-import { fetchProvider, INSECURE_TLS, isPlayableStream } from "../fetcher.ts";
+import { createLog } from "../../network/log.ts";
+import { safeFetch } from "../../network/safeFetch.ts";
+import { fetchProvider, isPlayableStream } from "../fetcher.ts";
 import { resolveMedia } from "../media.ts";
 import type { Stream, StreamHeaders } from "../../types.ts";
 
@@ -9,12 +11,7 @@ const TIMEOUT_MS = 10_000;
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-const log = (...args: unknown[]) => console.log("[vidrock]", ...args);
-
-function preview(value: unknown): string {
-  const text = typeof value === "string" ? value : JSON.stringify(value);
-  return (text ?? "undefined").slice(0, 300);
-}
+const log = createLog("vidrock");
 
 function endpointName(value: string): string {
   const url = new URL(value);
@@ -34,17 +31,17 @@ async function fetchJson(
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const started = Date.now();
   try {
-    const response = await fetch(url, { headers, signal: controller.signal, ...INSECURE_TLS });
+    const response = await safeFetch(url, { headers, signal: controller.signal });
     log(`${label} GET ${endpointName(url)} -> ${response.status} (${Date.now() - started}ms)`);
     const text = await response.text();
     if (!response.ok) {
-      log("  body:", preview(text));
+      log("  body");
       return null;
     }
     try {
       return JSON.parse(text);
     } catch {
-      log("  response was not JSON:", preview(text));
+      log("  response was not JSON");
       return null;
     }
   } catch (error) {
@@ -190,7 +187,7 @@ export async function resolveVidRock(target: string): Promise<Stream | null> {
     "sources"
   );
   if (!isRecord(payload)) {
-    log("  payload is not an object:", preview(payload));
+    log("  payload is not an object");
     return null;
   }
   log("  source entries:", Object.keys(payload).length);
@@ -240,12 +237,9 @@ async function playlistDuration(
   depth = 0
 ): Promise<{ valid: boolean; duration: number | null }> {
   try {
-    const response = await fetch(url, { headers, ...INSECURE_TLS });
+    const response = await safeFetch(url, { headers });
     const text = await response.text();
-    log(
-      `  ${name} playlist ${response.status} ${response.headers.get("content-type") ?? ""}:`,
-      preview(text)
-    );
+    log(`  ${name} playlist ${response.status} ${response.headers.get("content-type") ?? ""}`);
     if (!response.ok || !text.includes("#EXTM3U")) return { valid: false, duration: null };
     if (text.includes("#EXT-X-STREAM-INF") && depth < 1) {
       const variant = text.split(/\r?\n/).find((line) => line && !line.startsWith("#"));

@@ -1,7 +1,10 @@
-import { INSECURE_TLS, isPlayableStream } from "../fetcher.ts";
+import { createLog } from "../../network/log.ts";
+import { safeFetch } from "../../network/safeFetch.ts";
+import { isPlayableStream } from "../fetcher.ts";
 import { findMedia, findMediaInText, isHttpUrl, resolveMedia } from "../media.ts";
 import type { Stream, StreamHeaders, StreamSourceOption } from "../../types.ts";
 
+const log = createLog("111movies");
 const HOST = "111movies.net";
 const PLAYER_HOST = "player.vidlove.cc";
 const PLAYER_ORIGIN = `https://${PLAYER_HOST}`;
@@ -57,18 +60,15 @@ async function fetchWithTimeout(url: string): Promise<Response | null> {
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const started = Date.now();
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       headers: { "User-Agent": USER_AGENT, Accept: "text/html, */*" },
       redirect: "follow",
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
-    console.log(
-      `[111movies] GET ${url} -> ${response.status} (${Date.now() - started}ms), final ${response.url}`
-    );
+    log(`GET ${url} -> ${response.status} (${Date.now() - started}ms), final ${response.url}`);
     return response;
   } catch (error) {
-    console.log(`[111movies] redirect lookup failed after ${Date.now() - started}ms:`, error);
+    log(`redirect lookup failed after ${Date.now() - started}ms:`, error);
     return null;
   } finally {
     clearTimeout(timer);
@@ -83,10 +83,9 @@ async function resolveTmdbId(id: string, type: Request["type"]): Promise<string 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url.href, {
+    const response = await safeFetch(url.href, {
       headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-      signal: controller.signal,
-      ...INSECURE_TLS
+      signal: controller.signal
     });
     const body: unknown = await response.json();
     if (!response.ok || !isRecord(body)) return null;
@@ -96,7 +95,7 @@ async function resolveTmdbId(id: string, type: Request["type"]): Promise<string 
     if (!isRecord(first)) return null;
     return typeof first.id === "number" || typeof first.id === "string" ? String(first.id) : null;
   } catch (error) {
-    console.log(`[111movies] IMDb to TMDB lookup failed:`, error);
+    log(`IMDb to TMDB lookup failed:`, error);
     return null;
   } finally {
     clearTimeout(timer);
@@ -115,7 +114,7 @@ async function getPlayerTarget(target: string): Promise<PlayerTarget | null> {
   try {
     playerUrl = new URL(response.url);
   } catch {
-    console.log("[111movies] redirect ended at an invalid URL");
+    log("redirect ended at an invalid URL");
     return null;
   }
   const expectedPath =
@@ -128,7 +127,7 @@ async function getPlayerTarget(target: string): Promise<PlayerTarget | null> {
     playerUrl.hostname !== PLAYER_HOST ||
     playerUrl.pathname !== expectedPath
   ) {
-    console.log("[111movies] expected redirect to the VidLove player was not found");
+    log("expected redirect to the VidLove player was not found");
     return null;
   }
 
@@ -161,10 +160,9 @@ async function discoverSources(playerTarget: string): Promise<StreamSourceOption
   const cached = sourceCache.get(playerTarget);
   if (cached && cached.expires > Date.now()) return cached.values;
   try {
-    const page = await fetch(playerTarget, {
+    const page = await safeFetch(playerTarget, {
       headers: { "User-Agent": USER_AGENT, Accept: "text/html", Referer: `${PLAYER_ORIGIN}/` },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      ...INSECURE_TLS
+      signal: AbortSignal.timeout(TIMEOUT_MS)
     });
     if (!page.ok) return [];
     const html = await page.text();
@@ -172,30 +170,29 @@ async function discoverSources(playerTarget: string): Promise<StreamSourceOption
       if (!match[1]) continue;
       const scriptUrl = new URL(match[1], playerTarget);
       if (scriptUrl.origin !== PLAYER_ORIGIN) continue;
-      const script = await fetch(scriptUrl, {
+      const script = await safeFetch(scriptUrl, {
         headers: {
           "User-Agent": USER_AGENT,
           Accept: "text/javascript,*/*",
           Referer: playerTarget
         },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        ...INSECURE_TLS
+        signal: AbortSignal.timeout(TIMEOUT_MS)
       });
       if (!script.ok) continue;
       const options = sourcePairs(await script.text());
       if (options.length) {
         sourceCache.set(playerTarget, { values: options, expires: Date.now() + 60_000 });
-        console.log(
-          `[111movies] discovered ${options.length} servers:`,
+        log(
+          `discovered ${options.length} servers:`,
           options.map(({ key }) => key)
         );
         return options;
       }
     }
   } catch (error) {
-    console.log("[111movies] source discovery failed:", error);
+    log("source discovery failed:", error);
   }
-  console.log("[111movies] player bundle did not expose a server list");
+  log("player bundle did not expose a server list");
   return [];
 }
 
@@ -229,14 +226,13 @@ async function resolveSourceUrl(
   if (!url.hostname.endsWith(".ravenflix.st") || url.pathname !== "/api") return null;
   url.searchParams.set("v", "0");
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       headers: {
         "User-Agent": USER_AGENT,
         Accept: "application/json, application/vnd.apple.mpegurl, */*",
         Referer: referer
       },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      ...INSECURE_TLS
+      signal: AbortSignal.timeout(TIMEOUT_MS)
     });
     if (!response.ok) return null;
     const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
@@ -288,7 +284,7 @@ async function resolve111MoviesInternal(
   if (!player) return null;
   const availableSources = await discoverSources(player.url);
   if (selectedSource && !availableSources.some(({ key }) => key === selectedSource)) {
-    console.log(`[111movies] unknown server: ${selectedSource}`);
+    log(`unknown server: ${selectedSource}`);
     return null;
   }
   const sources = selectedSource
@@ -298,14 +294,13 @@ async function resolve111MoviesInternal(
   for (const source of sources) {
     const apiUrl = sourceApiUrl(player, source.key);
     try {
-      const response = await fetch(apiUrl, {
+      const response = await safeFetch(apiUrl, {
         headers: {
           "User-Agent": USER_AGENT,
           Accept: "application/json, text/plain, */*",
           ...headers
         },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        ...INSECURE_TLS
+        signal: AbortSignal.timeout(TIMEOUT_MS)
       });
       if (!response.ok) continue;
       const payload: unknown = await response.json();
@@ -314,7 +309,7 @@ async function resolve111MoviesInternal(
         !isRecord(payload.source) ||
         typeof payload.source.url !== "string"
       ) {
-        console.log(`[111movies] ${source.key} returned no source URL`);
+        log(`${source.key} returned no source URL`);
         continue;
       }
       const hint =
@@ -334,7 +329,7 @@ async function resolve111MoviesInternal(
       };
       if (await isPlayableStream(result)) return result;
     } catch (error) {
-      console.log(`[111movies] ${source.key} resolution failed:`, error);
+      log(`${source.key} resolution failed:`, error);
     }
   }
   return null;

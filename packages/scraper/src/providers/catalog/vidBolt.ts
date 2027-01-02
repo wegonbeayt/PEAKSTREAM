@@ -1,3 +1,4 @@
+import { safeFetch } from "../../network/safeFetch.ts";
 import { isHttpUrl, resolveMedia } from "../media.ts";
 import type { Stream, StreamHeaders, StreamSourceOption } from "../../types.ts";
 
@@ -67,7 +68,7 @@ async function fetchText(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const response = await fetch(url, {
+    const response = await safeFetch(url, {
       headers: {
         "User-Agent": USER_AGENT,
         Accept: "application/json, text/plain, */*",
@@ -167,7 +168,7 @@ async function probe(stream: Stream): Promise<boolean> {
   const headers = { ...stream.headers };
   if (stream.mediaType === "file") headers.Range = "bytes=0-1023";
   try {
-    const response = await fetch(stream.url, { headers, signal: controller.signal });
+    const response = await safeFetch(stream.url, { headers, signal: controller.signal });
     if (stream.mediaType === "hls") {
       const body = (await response.text()).replace(/^\uFEFF/, "").trimStart();
       return response.ok && body.startsWith("#EXTM3U");
