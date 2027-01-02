@@ -107,6 +107,8 @@ function useHeaderScroll() {
   useEffect(() => {
     let previous = window.scrollY;
     const onScroll = () => {
+      // An open menu or window locks the page, which then reports that it is at the top.
+      if (document.documentElement.hasAttribute("data-base-ui-scroll-locked")) return;
       const current = window.scrollY;
       if (Math.abs(current - previous) < 6 && current > 0) return;
       const next = { scrolled: current > 24, hidden: current > 160 && current > previous };
