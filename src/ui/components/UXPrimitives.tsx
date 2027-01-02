@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { Star } from "lucide-react";
 import { Badge, Button, Tabs, TabsList, TabsTrigger } from "@fishy/ui";
 import type { ContentType } from "@content/contentMetadata";
@@ -62,9 +62,26 @@ export function SegmentedControl<T extends string>({
   options: ReadonlyArray<{ value: T; label: string }>;
   onChange: (value: T) => void;
 }) {
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // A long list scrolls without a scrollbar, so keep the choice in the middle to show its neighbours.
+  useEffect(() => {
+    const list = listRef.current;
+    const active = list?.querySelector<HTMLElement>("[data-active]");
+    if (!list || !active) return;
+    list.scrollTo({
+      left: active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2,
+      behavior: "smooth"
+    });
+  }, [value]);
+
   return (
     <Tabs value={value} onValueChange={(next) => onChange(next as T)} className="max-w-full">
-      <TabsList aria-label={label} className="max-w-full justify-start overflow-x-auto">
+      <TabsList
+        ref={listRef}
+        aria-label={label}
+        className="no-scrollbar max-w-full justify-start overflow-x-auto"
+      >
         {options.map((option) => (
           <TabsTrigger key={option.value} value={option.value} className="flex-none">
             {option.label}
